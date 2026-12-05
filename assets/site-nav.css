@@ -1,0 +1,35 @@
+/* Shared "back to all projects" link for the standalone project pages. */
+
+.site-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 2px;
+  color: #8f99ad;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.03em;
+  text-decoration: none;
+  transition: color 0.18s ease;
+}
+
+.site-back:hover {
+  color: #ffffff;
+}
+
+.site-back:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* qr-transfer.html is the one tool with a light background. */
+.site-back--on-light {
+  color: #4a5568;
+}
+
+.site-back--on-light:hover {
+  color: #1a202c;
+}

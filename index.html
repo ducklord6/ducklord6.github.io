@@ -1,540 +1,491 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>dot swarm</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        body {
-            margin: 0;
-            overflow: hidden;
-            background-color: #000000;
-            font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
-        }
-        canvas {
-            display: block;
-            position: absolute;
-            top: 0;
-            left: 0;
-        }
-        .controls {
-            position: absolute;
-            top: 20px;
-            left: 20px;
-            background: rgba(15, 15, 15, 0.95);
-            padding: 24px;
-            border-radius: 12px;
-            border: 1px solid #333;
-            color: white;
-            width: 520px; 
-            z-index: 10;
-            max-height: 98vh;
-            overflow-y: auto;
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .controls.collapsed {
-            width: 140px;
-            padding: 12px;
-        }
-        .rule-cell {
-            cursor: pointer;
-            transition: all 0.1s ease;
-            user-select: none;
-            font-size: 9px;
-            padding: 6px 0;
-        }
-        .rule-cell:hover {
-            filter: brightness(1.5);
-        }
-        .controls::-webkit-scrollbar {
-            width: 4px;
-        }
-        .controls::-webkit-scrollbar-thumb {
-            background: #444;
-            border-radius: 2px;
-        }
-        .species-toggle {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            padding: 6px 10px;
-            border-radius: 4px;
-            background: rgba(255, 255, 255, 0.05);
-            cursor: pointer;
-            transition: background 0.2s;
-        }
-        .species-toggle:hover {
-            background: rgba(255, 255, 255, 0.1);
-        }
-        .hide-when-collapsed {
-            transition: opacity 0.2s;
-        }
-        .collapsed .hide-when-collapsed {
-            display: none;
-        }
-        .download-btn {
-            position: absolute;
-            top: 20px;
-            right: 20px;
-            z-index: 11;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            padding: 10px 16px;
-            border-radius: 8px;
-            border: 1px solid #333;
-            background: rgba(15, 15, 15, 0.95);
-            color: #ffffff;
-            font-size: 12px;
-            font-weight: 700;
-            letter-spacing: 0.08em;
-            text-transform: uppercase;
-            text-decoration: none;
-            transition: background 0.2s, border-color 0.2s;
-        }
-        .download-btn:hover {
-            background: #1f1f1f;
-            border-color: #555555;
-        }
-    </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ducklord6 — little worlds you can poke</title>
+  <link rel="stylesheet" href="assets/site.css">
 </head>
-<body>
+<body class="home">
 
-    <a class="download-btn" id="downloadBtn" href="https://ducklord6.github.io/dotgame2.zip" download="dotgame2.zip" rel="noopener">
-        <span>&#8595;</span> dot game 2 download now
-    </a>
+  <a class="skip" href="#main">Skip to the projects</a>
 
-    <div id="controlPanel" class="controls shadow-2xl">
-        <div class="flex justify-between items-start mb-1">
-            <h1 class="text-white font-bold text-xl mb-2">controll place</h1>
-        </div>
-        
-        <div class="hide-when-collapsed">
-            <!-- Species Toggles -->
-            <div class="mb-4">
-                <h2 class="text-[10px] uppercase tracking-widest text-gray-500 font-bold mb-3">alives</h2>
-                <div class="grid grid-cols-3 gap-2">
-                    <label class="species-toggle text-[#00FFFF] text-[11px]">
-                        <input type="checkbox" id="check-blue" checked onchange="handleSpeciesToggle()"> Blue
-                    </label>
-                    <label class="species-toggle text-[#FF3131] text-[11px]">
-                        <input type="checkbox" id="check-red" checked onchange="handleSpeciesToggle()"> Red
-                    </label>
-                    <label class="species-toggle text-[#39FF14] text-[11px]">
-                        <input type="checkbox" id="check-green" checked onchange="handleSpeciesToggle()"> Green
-                    </label>
-                    <label class="species-toggle text-[#FFF01F] text-[11px]">
-                        <input type="checkbox" id="check-yellow" checked onchange="handleSpeciesToggle()"> Yellow
-                    </label>
-                    <label class="species-toggle text-[#BC13FE] text-[11px]">
-                        <input type="checkbox" id="check-purple" checked onchange="handleSpeciesToggle()"> Purple
-                    </label>
-                    <label class="species-toggle text-[#FF5F1F] text-[11px]">
-                        <input type="checkbox" id="check-orange" checked onchange="handleSpeciesToggle()"> Orange
-                    </label>
-                </div>
-            </div>
-
-            <div class="mb-4 bg-black/40 rounded-lg p-4 border border-white/10">
-                <div class="flex justify-between items-center mb-3">
-                    <h2 class="text-[10px] uppercase tracking-widest text-gray-500 font-bold">Rule Editor (Actor → Target)</h2>
-                    <button onclick="randomizeRules()" class="text-[9px] px-2 py-1 bg-white/5 hover:bg-white/10 border border-white/10 rounded uppercase font-bold tracking-tighter">Randomize</button>
-                </div>
-                <div id="ruleGrid" class="grid text-[8px] text-center items-center gap-1">
-                    <!-- Grid content injected via JS -->
-                </div>
-            </div>
-        </div>
-
-        <div class="space-y-4">
-            <div class="flex flex-col gap-2">
-                <button id="startBtn" class="w-full py-2.5 bg-blue-600 hover:bg-blue-500 transition-colors rounded text-sm font-bold uppercase tracking-wider">
-                    Start
-                </button>
-                <div class="flex gap-2 hide-when-collapsed">
-                    <button id="neonToggle" class="flex-1 py-2 border border-purple-500 text-purple-400 hover:bg-purple-900/20 transition-colors rounded text-xs font-bold uppercase">
-                        Glow: Off
-                    </button>
-                </div>
-            </div>
-
-            <div class="hide-when-collapsed grid grid-cols-2 gap-x-6 gap-y-4">
-                <div>
-                    <label class="block text-[10px] font-medium text-gray-400 mb-1.5 lowercase tracking-tighter">dots per color: <span id="countVal" class="text-white">100</span></label>
-                    <input type="range" id="particleCount" min="10" max="500" step="10" value="150" class="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-blue-500">
-                </div>
-                
-                <div>
-                    <label class="block text-[10px] font-medium text-gray-400 mb-1.5 lowercase tracking-tighter">strength: <span id="strengthVal" class="text-white">0.050</span></label>
-                    <input type="range" id="attractionStrength" min="0" max="0.2" step="0.001" value="0.2" class="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-blue-500">
-                </div>
-
-                <div>
-                    <label class="block text-[10px] font-medium text-gray-400 mb-1.5 lowercase tracking-tighter">range: <span id="rangeVal" class="text-white">200</span>px</label>
-                    <input type="range" id="attractionRange" min="50" max="500" step="10" value="200" class="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-blue-500">
-                </div>
-
-                <div>
-                    <label class="block text-[10px] font-medium text-gray-400 mb-1.5 lowercase tracking-tighter">push: <span id="pushVal" class="text-white">15</span>px</label>
-                    <input type="range" id="pushRadius" min="5" max="50" step="1" value="50" class="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-blue-500">
-                </div>
-            </div>
-
-            <div class="flex flex-col gap-2">
-                <button id="resetBtn" class="w-full py-2 border border-gray-600 hover:bg-gray-800 transition-colors rounded text-xs">
-                    Reset
-                </button>
-                <button id="collapseBtn" class="w-full py-1 text-[9px] text-gray-500 hover:text-white transition-colors uppercase font-bold tracking-widest">
-                    Collapse Controls
-                </button>
-            </div>
-        </div>
+  <header class="site-head">
+    <div class="wrap">
+      <a class="brand" href="./">ducklord6<span>.</span></a>
+      <nav class="nav" aria-label="Sections">
+        <a href="#play">Play</a>
+        <a href="#tools">Tools</a>
+        <a href="#download">Download</a>
+        <a class="nav__gh" href="https://github.com/ducklord6/ducklord6.github.io" rel="noopener">GitHub &#8599;</a>
+      </nav>
     </div>
+  </header>
 
-    <canvas id="canvas"></canvas>
+  <main id="main" tabindex="-1">
 
-    <script>
-        const canvas = document.getElementById('canvas');
-        const ctx = canvas.getContext('2d', { alpha: false });
-        
-        const glowCanvas = document.createElement('canvas');
-        const glowCtx = glowCanvas.getContext('2d');
+    <section class="hero">
+      <canvas id="dots" class="hero__canvas" aria-hidden="true"></canvas>
+      <div class="wrap">
+        <p class="eyebrow"><span class="pulse" aria-hidden="true"></span>A personal playground</p>
+        <h1>Little worlds<br><span class="grad">you can poke.</span></h1>
+        <p class="lede">
+          Six browser-sized experiments: particle ecosystems, an idle mine, a QR file
+          courier and a few sharp tools. No accounts, no installs &mdash; open one and
+          start poking.
+        </p>
+        <div class="hero__cta">
+          <a class="btn btn--primary" href="games/dot-swarm.html">Play dot swarm <span aria-hidden="true">&rarr;</span></a>
+          <a class="btn btn--ghost" href="#play">Browse everything <span aria-hidden="true">&darr;</span></a>
+        </div>
+        <ul class="facts">
+          <li><strong>6</strong><span>browser projects</span></li>
+          <li><strong>1</strong><span>Windows build</span></li>
+          <li><strong>0</strong><span>sign-ups</span></li>
+        </ul>
+      </div>
+    </section>
 
-        const particleCountInput = document.getElementById('particleCount');
-        const strengthInput = document.getElementById('attractionStrength');
-        const rangeInput = document.getElementById('attractionRange');
-        const pushRadiusInput = document.getElementById('pushRadius');
-        
-        const countValLabel = document.getElementById('countVal');
-        const strengthValLabel = document.getElementById('strengthVal');
-        const rangeValLabel = document.getElementById('rangeVal');
-        const pushValLabel = document.getElementById('pushVal');
-        
-        const resetBtn = document.getElementById('resetBtn');
-        const startBtn = document.getElementById('startBtn');
-        const neonToggle = document.getElementById('neonToggle');
-        const collapseBtn = document.getElementById('collapseBtn');
-        const controlPanel = document.getElementById('controlPanel');
-        const ruleGrid = document.getElementById('ruleGrid');
+    <section class="section wrap" id="play">
+      <div class="section-head">
+        <h2><span class="section-num">01</span>Play</h2>
+        <p class="section-note">Two simulations and an idle mine</p>
+      </div>
 
-        let dots = [];
-        let width, height;
-        let pullStrength = 0.05; 
-        let attractionRange = 200;
-        let pushDist = 15;
-        let targetCount = 100; 
-        let isRunning = false;
-        let isNeon = false;
-        let isCollapsed = false;
+      <div class="grid">
 
-        const BLUE = '#00FFFF';
-        const RED = '#FF3131';
-        const GREEN = '#39FF14';
-        const YELLOW = '#FFF01F';
-        const PURPLE = '#BC13FE';
-        const ORANGE = '#FF5F1F';
+        <article class="card" style="--accent: #4be3ff">
+          <a class="card__link" href="games/dot-swarm.html">
+            <div class="thumb">
+              <svg viewBox="0 0 480 270" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+                <defs>
+                  <radialGradient id="dsHalo" cx="52%" cy="46%" r="54%">
+                    <stop offset="0" stop-color="#4be3ff" stop-opacity=".3"/>
+                    <stop offset="1" stop-color="#4be3ff" stop-opacity="0"/>
+                  </radialGradient>
+                </defs>
+                <rect width="480" height="270" fill="#070a11"/>
+                <circle cx="250" cy="128" r="172" fill="url(#dsHalo)"/>
+                <g stroke="#4be3ff" stroke-opacity=".17" stroke-width="1" fill="none">
+                  <path d="M96 88 142 124 118 176"/>
+                  <path d="M142 124 196 96"/>
+                  <path d="M118 176 168 202"/>
+                  <path d="M196 96 232 132"/>
+                  <path d="M232 132 288 108"/>
+                  <path d="M288 108 322 156"/>
+                  <path d="M322 156 274 190"/>
+                  <path d="M274 190 232 132"/>
+                  <path d="M322 156 372 128"/>
+                  <path d="M372 128 404 172"/>
+                  <path d="M404 172 352 206"/>
+                </g>
+                <g fill="#4be3ff">
+                  <circle cx="96" cy="88" r="4.6"/>
+                  <circle cx="142" cy="124" r="6"/>
+                  <circle cx="118" cy="176" r="3.6"/>
+                  <circle cx="196" cy="96" r="3"/>
+                  <circle cx="232" cy="132" r="5.2"/>
+                </g>
+                <g fill="#ff5f6d">
+                  <circle cx="288" cy="108" r="5.4"/>
+                  <circle cx="322" cy="156" r="4"/>
+                  <circle cx="274" cy="190" r="6.4"/>
+                </g>
+                <g fill="#5df08c">
+                  <circle cx="168" cy="202" r="4.2"/>
+                  <circle cx="352" cy="206" r="3.4"/>
+                </g>
+                <g fill="#ffd166">
+                  <circle cx="372" cy="128" r="4.8"/>
+                  <circle cx="404" cy="172" r="3"/>
+                </g>
+                <g fill="#b07cff">
+                  <circle cx="64" cy="206" r="3.4"/>
+                  <circle cx="78" cy="58" r="2.6"/>
+                  <circle cx="432" cy="88" r="3"/>
+                </g>
+                <g fill="#ff8a5c">
+                  <circle cx="444" cy="214" r="4"/>
+                  <circle cx="332" cy="58" r="2.8"/>
+                </g>
+                <g fill="#ffffff" opacity=".65">
+                  <circle cx="252" cy="40" r="1.2"/>
+                  <circle cx="42" cy="132" r="1"/>
+                  <circle cx="420" cy="46" r="1.1"/>
+                </g>
+              </svg>
+            </div>
+            <div class="card__body">
+              <p class="kicker">Simulation &middot; 6 species</p>
+              <h3>dot swarm</h3>
+              <p class="card__desc">
+                Six species of dots chase and flee according to a matrix you edit live.
+                Up to 3,000 particles, plus a glow switch for the neon crowd.
+              </p>
+              <ul class="tags">
+                <li>canvas 2d</li>
+                <li>rule matrix</li>
+                <li>glow</li>
+              </ul>
+              <span class="card__cta">Open the sim
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+              </span>
+            </div>
+          </a>
+        </article>
 
-        const speciesKeys = ['blue', 'red', 'green', 'yellow', 'purple', 'orange'];
-        const colors = { blue: BLUE, red: RED, green: GREEN, yellow: YELLOW, purple: PURPLE, orange: ORANGE };
-        const colorLabels = { blue: 'Blu', red: 'Red', green: 'Grn', yellow: 'Yel', purple: 'Pur', orange: 'Org' };
-        
-        let activeSpecies = { blue: true, red: true, green: true, yellow: true, purple: true, orange: true };
-        
-        const ruleStates = ['None', 'Chase', 'Flee'];
-        let rules = {};
+        <article class="card" style="--accent: #b07cff">
+          <a class="card__link" href="games/gem-miner.html">
+            <div class="thumb">
+              <svg viewBox="0 0 480 270" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+                <defs>
+                  <radialGradient id="gmHalo" cx="50%" cy="50%" r="50%">
+                    <stop offset="0" stop-color="#8b6cff" stop-opacity=".45"/>
+                    <stop offset="1" stop-color="#8b6cff" stop-opacity="0"/>
+                  </radialGradient>
+                  <linearGradient id="gmGem" x1="10%" y1="0%" x2="90%" y2="100%">
+                    <stop offset="0" stop-color="#ddccff"/>
+                    <stop offset=".45" stop-color="#9d7bff"/>
+                    <stop offset="1" stop-color="#4be3ff"/>
+                  </linearGradient>
+                </defs>
+                <rect width="480" height="270" fill="#0a0913"/>
+                <circle cx="240" cy="140" r="168" fill="url(#gmHalo)"/>
+                <g transform="translate(240 150) scale(5.4) translate(-12 -12)">
+                  <path d="M6 3h12l4 6-10 12L2 9z" fill="url(#gmGem)" fill-opacity=".92"/>
+                  <path d="M6 3 2 9h6z" fill="#ffffff" opacity=".22"/>
+                  <path d="M11 3 8 9l3 12M13 3l3 6-3 12M2 9h20" fill="none" stroke="#0a0614" stroke-opacity=".32" stroke-width=".4"/>
+                  <path d="M6 3h12l4 6-10 12L2 9z" fill="none" stroke="#ffffff" stroke-opacity=".3" stroke-width=".35"/>
+                </g>
+                <g fill="#ffffff" opacity=".9">
+                  <path d="M338 72l3.2 9 9 3.2-9 3.2-3.2 9-3.2-9-9-3.2 9-3.2z"/>
+                  <circle cx="108" cy="192" r="1.8"/>
+                </g>
+                <g fill="#4be3ff" opacity=".85">
+                  <path d="M120 156l2.3 6.4 6.4 2.3-6.4 2.3-2.3 6.4-2.3-6.4-6.4-2.3 6.4-2.3z"/>
+                </g>
+                <g opacity=".5">
+                  <path d="M88 84l16 8-4 20H84l-6-20z" fill="#8b6cff"/>
+                  <path d="M384 172l16 8-4 20h-16l-6-20z" fill="#4be3ff" opacity=".7"/>
+                </g>
+              </svg>
+            </div>
+            <div class="card__body">
+              <p class="kicker">Idle game &middot; prestige</p>
+              <h3>gem miner idle</h3>
+              <p class="card__desc">
+                Click the gem, stack seventeen upgrades, catch the golden ones. Trade it
+                all in for Eyes, then Ascension Stars. Autosaves as you go.
+              </p>
+              <ul class="tags">
+                <li>idle</li>
+                <li>localstorage</li>
+                <li>prestige</li>
+              </ul>
+              <span class="card__cta">Start mining
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+              </span>
+            </div>
+          </a>
+        </article>
 
-        function initRules() {
-            speciesKeys.forEach(s1 => {
-                rules[s1] = {};
-                speciesKeys.forEach(s2 => {
-                    rules[s1][s2] = (s1 === s2) ? 'Chase' : 'None';
-                });
-            });
-            updateRuleUI();
-        }
+        <article class="card" style="--accent: #ff8f6b">
+          <a class="card__link" href="games/color-dynamics.html">
+            <div class="thumb">
+              <svg viewBox="0 0 480 270" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+                <defs>
+                  <filter id="cdBlur" x="-50%" y="-50%" width="200%" height="200%">
+                    <feGaussianBlur stdDeviation="30"/>
+                  </filter>
+                </defs>
+                <rect width="480" height="270" fill="#05060a"/>
+                <g filter="url(#cdBlur)" style="mix-blend-mode: screen">
+                  <circle cx="172" cy="118" r="84" fill="#00d9ff" opacity=".55"/>
+                  <circle cx="292" cy="96" r="78" fill="#ff2f6d" opacity=".5"/>
+                  <circle cx="300" cy="194" r="86" fill="#ffc93c" opacity=".38"/>
+                  <circle cx="196" cy="200" r="72" fill="#a54bff" opacity=".5"/>
+                </g>
+                <g fill="#ffffff" opacity=".8">
+                  <circle cx="238" cy="134" r="2.4"/>
+                  <circle cx="262" cy="150" r="1.7"/>
+                  <circle cx="212" cy="160" r="1.4"/>
+                  <circle cx="286" cy="124" r="1.6"/>
+                </g>
+              </svg>
+            </div>
+            <div class="card__body">
+              <p class="kicker">Simulation &middot; stick rule</p>
+              <h3>color dynamics</h3>
+              <p class="card__desc">
+                A sibling of the particle lab with a Stick rule in the mix &mdash;
+                handy for making like colors clump instead of only chasing.
+              </p>
+              <ul class="tags">
+                <li>canvas 2d</li>
+                <li>particle rules</li>
+              </ul>
+              <span class="card__cta">Watch the colors
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+              </span>
+            </div>
+          </a>
+        </article>
 
-        window.randomizeRules = function() {
-            const weightedRules = ['None', 'Chase', 'Chase', 'Flee'];
-            speciesKeys.forEach(s1 => {
-                speciesKeys.forEach(s2 => {
-                    rules[s1][s2] = weightedRules[Math.floor(Math.random() * weightedRules.length)];
-                });
-            });
-            updateRuleUI();
-        };
+      </div>
+    </section>
 
-        window.toggleRule = function(from, to) {
-            let current = rules[from][to];
-            let nextIndex = (ruleStates.indexOf(current) + 1) % ruleStates.length;
-            rules[from][to] = ruleStates[nextIndex];
-            updateRuleUI();
-        };
+    <section class="section wrap" id="tools">
+      <div class="section-head">
+        <h2><span class="section-num">02</span>Tools</h2>
+        <p class="section-note">Small utilities that never leave your machine</p>
+      </div>
 
-        function updateRuleUI() {
-            // Determine active keys for UI display
-            const currentActiveKeys = speciesKeys.filter(k => activeSpecies[k]);
-            const colCount = currentActiveKeys.length + 1;
-            
-            // Adjust CSS grid layout
-            ruleGrid.style.gridTemplateColumns = `repeat(${colCount}, minmax(0, 1fr))`;
-            
-            // Grid headers
-            let html = `<div class="text-[7px] text-gray-500 flex items-center justify-center border-b border-white/5 pb-1">Actor\\Target</div>`;
-            currentActiveKeys.forEach(key => {
-                html += `<div style="color: ${colors[key]}" class="font-bold border-b border-white/5 pb-1 flex items-center justify-center">${colorLabels[key]}</div>`;
-            });
-            
-            // Grid rows
-            currentActiveKeys.forEach(s1 => {
-                const rowColor = colors[s1];
-                html += `<div style="color: ${rowColor}" class="font-bold text-left capitalize flex items-center h-full">${s1}</div>`;
-                currentActiveKeys.forEach(s2 => {
-                    const state = rules[s1][s2];
-                    let cellClass = "rule-cell rounded ";
-                    let cellStyle = "";
-                    
-                    if (state === 'None') {
-                        cellClass += "bg-gray-800 text-gray-500";
-                    } else {
-                        cellStyle = `background-color: ${rowColor}22; color: ${rowColor}; border: 1px solid ${rowColor}44;`;
-                    }
-                    
-                    html += `<div class="${cellClass}" style="${cellStyle}" onclick="toggleRule('${s1}', '${s2}')">${state}</div>`;
-                });
-            });
-            
-            ruleGrid.innerHTML = html;
-        }
+      <div class="grid">
 
-        window.handleSpeciesToggle = function() {
-            speciesKeys.forEach(k => {
-                activeSpecies[k] = document.getElementById(`check-${k}`).checked;
-            });
-            updateRuleUI();
-            init(); 
-        };
+        <article class="card" style="--accent: #ffd166">
+          <a class="card__link" href="tools/keyboard-shifter.html">
+            <div class="thumb">
+              <svg viewBox="0 0 480 270" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+                <rect width="480" height="270" fill="#0a0b10"/>
+                <g fill="#7e8799" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" letter-spacing="1.6">
+                  <text x="60" y="66">INPUT</text>
+                  <text x="292" y="66">OUTPUT</text>
+                </g>
+                <text x="60" y="112" fill="#eef1f8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="34">hello</text>
+                <g stroke="#ffd166" stroke-opacity=".75" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                  <path d="M212 100h58"/>
+                  <path d="M260 92l10 8-10 8"/>
+                </g>
+                <text x="292" y="112" fill="#ffd166" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="34">jrzzp</text>
+                <g>
+                  <rect x="77" y="156" width="46" height="54" rx="9" fill="#141926" stroke="#ffffff" stroke-opacity=".09"/>
+                  <rect x="133" y="156" width="46" height="54" rx="9" fill="#141926" stroke="#ffffff" stroke-opacity=".09"/>
+                  <rect x="189" y="156" width="46" height="54" rx="9" fill="#141926" stroke="#ffffff" stroke-opacity=".09"/>
+                  <rect x="245" y="156" width="46" height="54" rx="9" fill="#141926" stroke="#ffffff" stroke-opacity=".09"/>
+                  <rect x="301" y="156" width="46" height="54" rx="9" fill="#141926" stroke="#ffffff" stroke-opacity=".09"/>
+                  <rect x="357" y="156" width="46" height="54" rx="9" fill="#141926" stroke="#ffffff" stroke-opacity=".09"/>
+                </g>
+                <g fill="#9aa3b8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" text-anchor="middle">
+                  <text x="100" y="191">Q</text>
+                  <text x="156" y="191">W</text>
+                  <text x="212" y="191">E</text>
+                  <text x="268" y="191">R</text>
+                  <text x="324" y="191">T</text>
+                  <text x="380" y="191">Y</text>
+                </g>
+              </svg>
+            </div>
+            <div class="card__body">
+              <p class="kicker">Text tool &middot; qwerty</p>
+              <h3>keyboard shifter</h3>
+              <p class="card__desc">
+                Slides every letter along the QWERTY chain, so &ldquo;hello&rdquo; comes
+                out as &ldquo;jrzzp&rdquo;. Set the gap to 25 to shift it straight back.
+              </p>
+              <ul class="tags">
+                <li>text</li>
+                <li>clipboard</li>
+              </ul>
+              <span class="card__cta">Shift some text
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+              </span>
+            </div>
+          </a>
+        </article>
 
-        class Dot {
-            constructor(x, y, colorKey) {
-                this.x = x;
-                this.y = y;
-                this.radius = 2.5; 
-                this.colorKey = colorKey;
-                this.color = colors[colorKey];
-            }
-            wrap() {
-                if (this.x < 0) this.x += width;
-                if (this.x > width) this.x -= width;
-                if (this.y < 0) this.y += height;
-                if (this.y > height) this.y -= height;
-            }
-        }
+        <article class="card" style="--accent: #5df0b8">
+          <a class="card__link" href="tools/media-player.html">
+            <div class="thumb">
+              <svg viewBox="0 0 480 270" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+                <defs>
+                  <linearGradient id="mpWave" gradientUnits="userSpaceOnUse" x1="60" y1="0" x2="420" y2="0">
+                    <stop offset="0" stop-color="#4be3ff"/>
+                    <stop offset="1" stop-color="#5df0b8"/>
+                  </linearGradient>
+                </defs>
+                <rect width="480" height="270" fill="#080b10"/>
+                <g fill="url(#mpWave)" opacity=".9">
+                  <rect x="68" y="117" width="8" height="26" rx="4"/>
+                  <rect x="85" y="104" width="8" height="52" rx="4"/>
+                  <rect x="102" y="88" width="8" height="84" rx="4"/>
+                  <rect x="119" y="110" width="8" height="40" rx="4"/>
+                  <rect x="136" y="98" width="8" height="64" rx="4"/>
+                  <rect x="153" y="80" width="8" height="100" rx="4"/>
+                  <rect x="170" y="94" width="8" height="72" rx="4"/>
+                  <rect x="187" y="108" width="8" height="44" rx="4"/>
+                  <rect x="204" y="86" width="8" height="88" rx="4"/>
+                  <rect x="221" y="70" width="8" height="120" rx="4"/>
+                  <rect x="238" y="84" width="8" height="92" rx="4"/>
+                  <rect x="255" y="101" width="8" height="58" rx="4"/>
+                  <rect x="272" y="78" width="8" height="104" rx="4"/>
+                  <rect x="289" y="96" width="8" height="68" rx="4"/>
+                  <rect x="306" y="112" width="8" height="36" rx="4"/>
+                  <rect x="323" y="92" width="8" height="76" rx="4"/>
+                  <rect x="340" y="106" width="8" height="48" rx="4"/>
+                  <rect x="357" y="85" width="8" height="90" rx="4"/>
+                  <rect x="374" y="100" width="8" height="60" rx="4"/>
+                  <rect x="391" y="114" width="8" height="32" rx="4"/>
+                  <rect x="408" y="120" width="8" height="20" rx="4"/>
+                </g>
+                <circle cx="240" cy="130" r="27" fill="#070a0f" stroke="#5df0b8" stroke-opacity=".55"/>
+                <path d="M233 117l19 13-19 13z" fill="#5df0b8"/>
+                <line x1="60" y1="214" x2="420" y2="214" stroke="#ffffff" stroke-opacity=".12" stroke-width="4" stroke-linecap="round"/>
+                <line x1="60" y1="214" x2="298" y2="214" stroke="#4be3ff" stroke-width="4" stroke-linecap="round"/>
+                <circle cx="298" cy="214" r="7" fill="#4be3ff"/>
+              </svg>
+            </div>
+            <div class="card__body">
+              <p class="kicker">Media tool &middot; indexeddb</p>
+              <h3>offline media player</h3>
+              <p class="card__desc">
+                Drop in audio or video and it stays put: files live in your
+                browser&rsquo;s database, not on a server. Playlist, autoplay, segment
+                looping, speaker picker.
+              </p>
+              <ul class="tags">
+                <li>indexeddb</li>
+                <li>playlist</li>
+                <li>a&ndash;b loop</li>
+              </ul>
+              <span class="card__cta">Load some media
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+              </span>
+            </div>
+          </a>
+        </article>
 
-        function init() {
-            width = canvas.width = glowCanvas.width = window.innerWidth;
-            height = canvas.height = glowCanvas.height = window.innerHeight;
-            dots = [];
-            isRunning = false;
-            startBtn.innerText = "Start";
-            
-            Object.keys(activeSpecies).forEach(key => {
-                if (activeSpecies[key]) {
-                    for (let i = 0; i < targetCount; i++) {
-                        dots.push(new Dot(Math.random() * width, Math.random() * height, key));
-                    }
-                }
-            });
-        }
+        <article class="card" style="--accent: #7aa2ff">
+          <a class="card__link" href="tools/qr-transfer.html">
+            <div class="thumb">
+              <svg viewBox="0 0 480 270" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+                <defs>
+                  <radialGradient id="qrHalo" cx="50%" cy="50%" r="50%">
+                    <stop offset="0" stop-color="#7aa2ff" stop-opacity=".22"/>
+                    <stop offset="1" stop-color="#7aa2ff" stop-opacity="0"/>
+                  </radialGradient>
+                </defs>
+                <rect width="480" height="270" fill="#080a10"/>
+                <circle cx="240" cy="135" r="150" fill="url(#qrHalo)"/>
+                <rect x="148" y="32" width="184" height="206" rx="14" fill="#0c1220" stroke="#7aa2ff" stroke-opacity=".3"/>
+                <g fill="#e3ebff">
+                  <rect x="164" y="48" width="44" height="44" rx="5"/>
+                  <rect x="171" y="55" width="30" height="30" rx="4" fill="#0c1220"/>
+                  <rect x="179" y="63" width="14" height="14" rx="2"/>
+                  <rect x="272" y="48" width="44" height="44" rx="5"/>
+                  <rect x="279" y="55" width="30" height="30" rx="4" fill="#0c1220"/>
+                  <rect x="287" y="63" width="14" height="14" rx="2"/>
+                  <rect x="164" y="178" width="44" height="44" rx="5"/>
+                  <rect x="171" y="185" width="30" height="30" rx="4" fill="#0c1220"/>
+                  <rect x="179" y="193" width="14" height="14" rx="2"/>
+                </g>
+                <g fill="#c3d2ff" opacity=".8">
+                  <rect x="216" y="52" width="6" height="6" rx="1"/>
+                  <rect x="230" y="66" width="6" height="6" rx="1"/>
+                  <rect x="244" y="52" width="6" height="6" rx="1"/>
+                  <rect x="230" y="80" width="6" height="6" rx="1"/>
+                  <rect x="258" y="66" width="6" height="6" rx="1"/>
+                  <rect x="216" y="94" width="6" height="6" rx="1"/>
+                  <rect x="244" y="94" width="6" height="6" rx="1"/>
+                  <rect x="216" y="108" width="6" height="6" rx="1"/>
+                  <rect x="258" y="108" width="6" height="6" rx="1"/>
+                  <rect x="272" y="108" width="6" height="6" rx="1"/>
+                  <rect x="230" y="122" width="6" height="6" rx="1"/>
+                  <rect x="286" y="122" width="6" height="6" rx="1"/>
+                  <rect x="244" y="136" width="6" height="6" rx="1"/>
+                  <rect x="216" y="136" width="6" height="6" rx="1"/>
+                  <rect x="272" y="136" width="6" height="6" rx="1"/>
+                  <rect x="300" y="136" width="6" height="6" rx="1"/>
+                  <rect x="258" y="150" width="6" height="6" rx="1"/>
+                  <rect x="286" y="150" width="6" height="6" rx="1"/>
+                  <rect x="230" y="154" width="6" height="6" rx="1"/>
+                  <rect x="300" y="164" width="6" height="6" rx="1"/>
+                  <rect x="216" y="168" width="6" height="6" rx="1"/>
+                  <rect x="272" y="164" width="6" height="6" rx="1"/>
+                </g>
+                <circle cx="376" cy="196" r="32" fill="#7aa2ff"/>
+                <path d="M368 182l18 14-18 14z" fill="#060910"/>
+              </svg>
+            </div>
+            <div class="card__body">
+              <p class="kicker">File tool &middot; qr codes</p>
+              <h3>QR video exporter</h3>
+              <p class="card__desc">
+                Packs any file into a 30 fps QR-code video and scans it back out. 800
+                characters per frame; nothing is ever uploaded.
+              </p>
+              <ul class="tags">
+                <li>mediarecorder</li>
+                <li>jsqr</li>
+                <li>offline</li>
+              </ul>
+              <span class="card__cta">Send a file through video
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+              </span>
+            </div>
+          </a>
+        </article>
 
-        function updatePhysics() {
-            if (!isRunning) return;
-            const len = dots.length;
-            for (let i = 0; i < len; i++) {
-                const d1 = dots[i];
-                let moveX = 0, moveY = 0;
-                for (let j = 0; j < len; j++) {
-                    if (i === j) continue;
-                    const d2 = dots[j];
-                    let dx = d2.x - d1.x, dy = d2.y - d1.y;
-                    
-                    if (Math.abs(dx) > width / 2) dx = dx > 0 ? dx - width : dx + width;
-                    if (Math.abs(dy) > height / 2) dy = dy > 0 ? dy - height : dy + height;
-                    
-                    const distSq = dx * dx + dy * dy;
-                    if (distSq < 0.1 || distSq > attractionRange * attractionRange) continue; 
-                    
-                    const dist = Math.sqrt(distSq);
-                    let force = 0;
-                    
-                    const falloff = 1 - (dist / attractionRange);
-                    const behavior = rules[d1.colorKey][d2.colorKey];
-                    
-                    if (behavior === 'Chase') {
-                        force += pullStrength * falloff;
-                    } else if (behavior === 'Flee') {
-                        force -= (pullStrength * 2) * falloff;
-                    }
-                    
-                    if (dist < pushDist) {
-                        force -= (1 - dist / pushDist) * 0.5;
-                    }
-                    
-                    if (force !== 0) {
-                        moveX += (dx / dist) * force;
-                        moveY += (dy / dist) * force;
-                    }
-                }
-                d1.x += moveX; d1.y += moveY;
-                d1.wrap();
-            }
-        }
+      </div>
+    </section>
 
-        function drawParticles(targetCtx) {
-            speciesKeys.forEach(key => {
-                if (!activeSpecies[key]) return;
-                targetCtx.fillStyle = colors[key];
-                targetCtx.beginPath();
-                for (let i = 0; i < dots.length; i++) {
-                    const d = dots[i];
-                    if (d.colorKey === key) {
-                        targetCtx.moveTo(d.x + d.radius, d.y);
-                        targetCtx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
-                    }
-                }
-                targetCtx.fill();
-            });
-        }
+    <section class="section wrap" id="download">
+      <div class="section-head">
+        <h2><span class="section-num">03</span>Download</h2>
+        <p class="section-note">One standalone build, if you want it off the browser</p>
+      </div>
 
-        function render() {
-            ctx.fillStyle = '#000000';
-            ctx.fillRect(0, 0, width, height);
+      <div class="download">
+        <div class="download__art" aria-hidden="true">
+          <svg viewBox="0 0 240 200" focusable="false">
+            <defs>
+              <linearGradient id="dlArrow" gradientUnits="userSpaceOnUse" x1="96" y1="80" x2="146" y2="146">
+                <stop offset="0" stop-color="#bdaaff"/>
+                <stop offset="1" stop-color="#4be3ff"/>
+              </linearGradient>
+            </defs>
+            <rect x="12" y="20" width="216" height="160" rx="16" fill="#0b0e16" stroke="#ffffff" stroke-opacity=".1"/>
+            <circle cx="38" cy="42" r="4" fill="#ff5f6d"/>
+            <circle cx="54" cy="42" r="4" fill="#ffd166"/>
+            <circle cx="70" cy="42" r="4" fill="#5df08c"/>
+            <line x1="12" y1="58" x2="228" y2="58" stroke="#ffffff" stroke-opacity=".08"/>
+            <g fill="none" stroke="url(#dlArrow)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M120 80v48"/>
+              <path d="M98 106l22 22 22-22"/>
+            </g>
+            <rect x="94" y="148" width="52" height="8" rx="4" fill="#ffffff" opacity=".14"/>
+            <g fill="#ffffff" opacity=".28">
+              <circle cx="192" cy="146" r="1.6"/>
+              <circle cx="204" cy="132" r="1.2"/>
+              <circle cx="202" cy="160" r="1"/>
+            </g>
+          </svg>
+        </div>
+        <div class="download__copy">
+          <p class="kicker">Windows build &middot; 18 KB</p>
+          <h3>dot game 2</h3>
+          <p>
+            The dot game as a standalone Windows executable. Unzip it and run
+            Marmalade.exe &mdash; no browser involved.
+          </p>
+          <p class="download__meta">dotgame2.zip &middot; dist/Marmalade.exe</p>
+        </div>
+        <a class="btn btn--primary" href="downloads/dotgame2.zip" download>Download .zip <span aria-hidden="true">&darr;</span></a>
+      </div>
+    </section>
 
-            if (isNeon) {
-                glowCtx.clearRect(0, 0, width, height);
-                drawParticles(glowCtx);
+  </main>
 
-                ctx.save();
-                ctx.filter = 'blur(6px) brightness(1.5)';
-                ctx.globalCompositeOperation = 'lighter';
-                ctx.drawImage(glowCanvas, 0, 0);
-                ctx.restore();
+  <footer class="foot">
+    <div class="wrap">
+      <p>ducklord6 &mdash; a personal playground. Hand-built with HTML, CSS and canvas.</p>
+      <p>
+        <a href="https://github.com/ducklord6/ducklord6.github.io" rel="noopener">Source on GitHub</a>
+        <span class="foot__sep">/</span>2026
+      </p>
+    </div>
+  </footer>
 
-                ctx.drawImage(glowCanvas, 0, 0);
-            } else {
-                drawParticles(ctx);
-            }
-            
-            requestAnimationFrame(render);
-        }
+  <script src="assets/home.js" defer></script>
 
-        setInterval(updatePhysics, 16);
-        
-        window.addEventListener('resize', () => {
-            width = canvas.width = glowCanvas.width = window.innerWidth;
-            height = canvas.height = glowCanvas.height = window.innerHeight;
-        });
-
-        startBtn.addEventListener('click', () => {
-            isRunning = !isRunning;
-            startBtn.innerText = isRunning ? "Pause" : "Resume";
-        });
-
-        neonToggle.addEventListener('click', () => {
-            isNeon = !isNeon;
-            neonToggle.innerText = isNeon ? "Glow: On" : "Glow: Off";
-            neonToggle.classList.toggle('bg-purple-600', isNeon);
-            neonToggle.classList.toggle('text-white', isNeon);
-        });
-
-        collapseBtn.addEventListener('click', () => {
-            isCollapsed = !isCollapsed;
-            controlPanel.classList.toggle('collapsed', isCollapsed);
-            collapseBtn.innerText = isCollapsed ? "Show Controls" : "Collapse Controls";
-        });
-
-        particleCountInput.addEventListener('input', (e) => {
-            targetCount = parseInt(e.target.value);
-            countValLabel.innerText = targetCount;
-            init(); 
-        });
-
-        strengthInput.addEventListener('input', (e) => {
-            pullStrength = parseFloat(e.target.value);
-            strengthValLabel.innerText = pullStrength.toFixed(3);
-        });
-
-        rangeInput.addEventListener('input', (e) => {
-            attractionRange = parseInt(e.target.value);
-            rangeValLabel.innerText = attractionRange;
-        });
-
-        pushRadiusInput.addEventListener('input', (e) => {
-            pushDist = parseInt(e.target.value);
-            pushValLabel.innerText = pushDist;
-        });
-
-        resetBtn.addEventListener('click', init);
-        
-        initRules();
-        init();
-        render();
-    </script>
-
-    <script>
-        // Force a real file download (no navigation/redirect) by fetching the zip
-        // as a blob and saving it through an object URL.
-        (function () {
-            const btn = document.getElementById('downloadBtn');
-            if (!btn) return;
-
-            const url = btn.getAttribute('href');
-            const fileName = btn.getAttribute('download') || 'dotgame2.zip';
-            const label = btn.innerHTML;
-
-            function saveBlob(blob) {
-                const objectUrl = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = objectUrl;
-                a.download = fileName;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 10000);
-            }
-
-            btn.addEventListener('click', function (e) {
-                e.preventDefault();
-                btn.style.pointerEvents = 'none';
-                btn.innerHTML = '<span>&#8595;</span> downloading';
-
-                fetch(url, { cache: 'no-store' })
-                    .then(function (res) {
-                        if (!res.ok) throw new Error('HTTP ' + res.status);
-                        return res.blob();
-                    })
-                    .then(function (blob) {
-                        saveBlob(blob);
-                        btn.innerHTML = '<span>&#10003;</span> downloaded';
-                    })
-                    .catch(function () {
-                        // Last resort: same-origin download attribute, no new tab.
-                        const a = document.createElement('a');
-                        a.href = url;
-                        a.download = fileName;
-                        document.body.appendChild(a);
-                        a.click();
-                        a.remove();
-                        btn.innerHTML = label;
-                    })
-                    .finally(function () {
-                        setTimeout(function () {
-                            btn.innerHTML = label;
-                            btn.style.pointerEvents = '';
-                        }, 2000);
-                    });
-            });
-        })();
-    </script>
 </body>
 </html>
