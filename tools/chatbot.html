@@ -1,0 +1,2046 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#050505">
+  <title>Chatbot</title>
+  <link rel="stylesheet" href="../assets/site-nav.css">
+  <style>
+    :root {
+      --bg: #050505;
+      --panel: #0b0b0a;
+      --raised: #101010;
+      --input: #0f0f0e;
+      --line: rgba(255, 255, 255, 0.12);
+      --line-strong: rgba(255, 255, 255, 0.28);
+      --text: #f2f2ec;
+      --muted: #93948c;
+      --faint: #85867e;
+      --live: #8ee6a8;
+      --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .site-back {
+      flex: none;
+      color: var(--muted);
+      padding-left: 2px;
+    }
+
+    .site-back:hover { color: var(--text); }
+
+    .app {
+      flex: 1;
+      min-height: 0;
+      width: min(800px, 100%);
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid var(--line-strong);
+      background: var(--panel);
+    }
+
+    .bar {
+      flex: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 52px;
+      padding: 0 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .who {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .dot {
+      flex: none;
+      width: 7px;
+      height: 7px;
+      background: var(--live);
+      box-shadow: 0 0 0 3px rgba(142, 230, 168, 0.12);
+    }
+
+    .dot--off {
+      background: var(--muted);
+      box-shadow: 0 0 0 3px rgba(147, 148, 140, 0.12);
+    }
+
+    .tag {
+      flex: none;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: 1px solid var(--line);
+      padding: 2px 6px;
+    }
+
+    .bar__right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .switch input {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      accent-color: var(--text);
+      cursor: pointer;
+    }
+
+    .ghost {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      cursor: pointer;
+      transition: color 0.14s var(--ease), border-color 0.14s var(--ease);
+    }
+
+    .ghost:hover {
+      color: var(--text);
+      border-color: var(--line-strong);
+    }
+
+    .log {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 20px 16px;
+      scrollbar-color: var(--line-strong) transparent;
+      overscroll-behavior: contain;
+    }
+
+    .msg {
+      display: flex;
+      flex-direction: column;
+      max-width: 88%;
+      animation: rise 0.16s var(--ease) both;
+    }
+
+    .msg--bot { align-self: flex-start; }
+    .msg--user { align-self: flex-end; align-items: flex-end; }
+
+    .msg__who {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 2px 4px;
+    }
+
+    .bubble {
+      border: 1px solid var(--line);
+      background: var(--raised);
+      padding: 10px 13px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .msg--user .bubble {
+      background: var(--text);
+      border-color: var(--text);
+      color: #070707;
+      font-weight: 500;
+    }
+
+    .links {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .linkcard {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 8px;
+      padding: 8px 11px;
+      border: 1px solid var(--line-strong);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background-color 0.14s var(--ease), border-color 0.14s var(--ease);
+    }
+
+    .linkcard:hover {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: var(--text);
+    }
+
+    .linkcard::after {
+      content: "\2197";
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .typing .bubble {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 12px 14px;
+    }
+
+    .typing .label {
+      margin-right: 4px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .typing i {
+      width: 5px;
+      height: 5px;
+      background: var(--muted);
+      animation: blink 1s steps(1, end) infinite;
+    }
+
+    .typing i:nth-child(3) { animation-delay: 0.15s; }
+    .typing i:nth-child(4) { animation-delay: 0.3s; }
+
+    @keyframes blink {
+      0%, 60% { opacity: 0.25; }
+      61%, 100% { opacity: 1; }
+    }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: none; }
+    }
+
+    .chips {
+      flex: none;
+      display: flex;
+      gap: 8px;
+      padding: 10px 16px;
+      overflow-x: auto;
+      border-top: 1px solid var(--line);
+      scrollbar-width: none;
+    }
+
+    .chips::-webkit-scrollbar { display: none; }
+
+    .chip {
+      flex: none;
+      appearance: none;
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      min-height: 36px;
+      padding: 8px 12px;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: color 0.14s var(--ease), border-color 0.14s var(--ease);
+    }
+
+    .chip:hover {
+      color: var(--text);
+      border-color: var(--line-strong);
+    }
+
+    .composer {
+      flex: none;
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      padding: 12px 16px;
+      border-top: 1px solid var(--line);
+    }
+
+    .field { flex: 1; position: relative; }
+
+    textarea {
+      display: block;
+      width: 100%;
+      min-height: 44px;
+      max-height: 132px;
+      margin: 0;
+      padding: 11px 12px;
+      border: 1px solid var(--line);
+      background: var(--input);
+      color: var(--text);
+      font: inherit;
+      font-size: 16px;
+      line-height: 1.4;
+      resize: none;
+      transition: border-color 0.14s var(--ease);
+    }
+
+    textarea::placeholder { color: var(--faint); }
+
+    textarea:focus { border-color: var(--line-strong); }
+
+    .send {
+      appearance: none;
+      height: 44px;
+      padding: 0 20px;
+      border: 1px solid var(--text);
+      background: var(--text);
+      color: #070707;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.14s var(--ease);
+    }
+
+    .send:disabled { opacity: 0.35; cursor: default; }
+
+    .foot {
+      flex: none;
+      margin: 0;
+      padding: 0 16px 12px;
+      color: var(--faint);
+      font-size: 11px;
+      line-height: 1.45;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--text);
+      outline-offset: 2px;
+    }
+
+    @media (max-width: 620px) {
+      body { padding: 0; gap: 0; }
+
+      .site-back { padding: 10px 14px; }
+
+      .app {
+        width: 100%;
+        border-left: 0;
+        border-right: 0;
+      }
+
+      .log { padding: 16px 12px; }
+
+      .msg { max-width: 94%; }
+
+      .bar { padding: 0 12px; }
+
+      .bar__right { gap: 10px; }
+    }
+
+    @media (pointer: coarse) {
+      .chip, .ghost, .switch { min-height: 44px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        transition-duration: 0.001ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <a class="site-back" href="../index.html">&larr; all projects</a>
+
+  <main class="app" aria-label="Chatbot">
+    <header class="bar">
+      <div class="who">
+        <span class="dot" id="dot" aria-hidden="true"></span>Duckbot
+        <span class="tag">local</span>
+      </div>
+      <div class="bar__right">
+        <label class="switch" for="online">
+          <input id="online" type="checkbox" aria-label="Online lookups" checked>
+          <span>Online</span>
+        </label>
+        <button id="clear" class="ghost" type="button">Clear chat</button>
+      </div>
+    </header>
+
+    <div id="log" class="log" role="log" aria-live="polite" aria-label="Conversation"></div>
+
+    <div id="chips" class="chips" aria-label="Example messages"></div>
+
+    <form id="composer" class="composer">
+      <label class="sr-only" for="input">Message Duckbot</label>
+      <div class="field">
+        <textarea id="input" rows="1" placeholder="Ask a question, look something up, or say help…" autocomplete="off" spellcheck="false"></textarea>
+      </div>
+      <button id="send" class="send" type="submit">Send</button>
+    </form>
+
+    <p class="foot">Tools, memory and the site list run in this browser. Lookups (Wikipedia, weather, prices, code, books) go straight from your browser to those services only when you ask for one. No account, no model, no API key.</p>
+  </main>
+
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var logEl = $('log');
+  var form = $('composer');
+  var input = $('input');
+  var sendBtn = $('send');
+  var chipsEl = $('chips');
+  var clearBtn = $('clear');
+  var onlineEl = $('online');
+  var dotEl = $('dot');
+
+  var STORE_CHAT = 'chatbot.v1';
+  var STORE_MEMORY = 'chatbot.memory.v1';
+  var STORE_ONLINE = 'chatbot.online';
+  var MAX_MESSAGES = 80;
+  var FETCH_TIMEOUT = 9000;
+
+  /* ---------- the sites this bot knows about ---------- */
+
+  var SITES = [
+    {
+      name: 'Dot Swarm',
+      path: '../games/dot-swarm.html',
+      tokens: ['swarm', 'dot', 'dots', 'controller'],
+      blurb: 'a small canvas game. You steer a patch of dots and try to hold ground.'
+    },
+    {
+      name: 'Gem Clicker',
+      path: '../games/gem-miner.html',
+      tokens: ['gem', 'clicker', 'miner', 'mining', 'diamond'],
+      blurb: 'an idle clicker. Tap the diamond for gems, buy upgrades, chain a combo, and refine for permanent cores.'
+    },
+    {
+      name: 'Keyboard Shifter',
+      path: '../tools/keyboard-shifter.html',
+      tokens: ['keyboard', 'shifter', 'remap', 'keybind'],
+      blurb: 'a continuous keyboard remapper that runs in the page.'
+    },
+    {
+      name: 'Offline Media Player',
+      path: '../tools/media-player.html',
+      tokens: ['media', 'player', 'music', 'audio', 'video', 'song'],
+      blurb: 'a player for files you drop in; it keeps them in your browser so they survive a refresh.'
+    },
+    {
+      name: 'QR Video Exporter',
+      path: '../tools/qr-transfer.html',
+      tokens: ['qr', 'exporter', 'transfer', 'export'],
+      blurb: 'a tool that turns a file into animated QR frames and reads them back on the other side.'
+    }
+  ];
+
+  var DEFAULT_CHIPS = [
+    'What can you do?',
+    'Look up the Eiffel Tower',
+    'Weather in Paris',
+    '15% of 240',
+    'Tell me a joke'
+  ];
+
+  var JOKES = [
+    'I asked a gem for a loan. It said no, it was already under too much pressure.',
+    'I only know two jokes about mining. This is one of them.',
+    'A dot walks into a bar. The bartender says, "we don\'t serve swarms here."',
+    'I tried to write a joke about recursion. I tried to write a joke about recursion.',
+    'My keyboard shifter keeps changing its mind. Literally.',
+    'Why did the QR code break up with the video? Too many frames per second.',
+    'I told my computer I needed a break. It said "why not try a restart?"'
+  ];
+
+  var GREETING = 'Hey. I\'m Duckbot — a local assistant with live lookups.\n\n' +
+    'I can look things up on Wikipedia, check the weather, define words, convert currencies and units, price crypto, read npm and GitHub, find books and tech news, and run a pile of local tools (math, dates, text, encodings, colours, passwords, dice).\n\n' +
+    'Try "look up Ada Lovelace", "weather in Tokyo", "100 usd to eur", or "help".';
+
+  var WEATHER_CODES = {
+    0: 'clear sky', 1: 'mostly clear', 2: 'partly cloudy', 3: 'overcast',
+    45: 'fog', 48: 'freezing fog',
+    51: 'light drizzle', 53: 'drizzle', 55: 'heavy drizzle',
+    56: 'freezing drizzle', 57: 'heavy freezing drizzle',
+    61: 'light rain', 63: 'rain', 65: 'heavy rain',
+    66: 'freezing rain', 67: 'heavy freezing rain',
+    71: 'light snow', 73: 'snow', 75: 'heavy snow', 77: 'snow grains',
+    80: 'light showers', 81: 'showers', 82: 'violent showers',
+    85: 'snow showers', 86: 'heavy snow showers',
+    95: 'thunderstorm', 96: 'thunderstorm with hail', 99: 'heavy thunderstorm with hail'
+  };
+
+  var CRYPTO = {
+    bitcoin: 'BTC', btc: 'BTC',
+    ethereum: 'ETH', eth: 'ETH',
+    solana: 'SOL', sol: 'SOL',
+    dogecoin: 'DOGE', doge: 'DOGE',
+    cardano: 'ADA', ada: 'ADA',
+    ripple: 'XRP', xrp: 'XRP',
+    litecoin: 'LTC', ltc: 'LTC',
+    polkadot: 'DOT', dot: 'DOT',
+    avalanche: 'AVAX', avax: 'AVAX',
+    chainlink: 'LINK', link: 'LINK',
+    shiba: 'SHIB', shib: 'SHIB',
+    stellar: 'XLM', xlm: 'XLM',
+    uniswap: 'UNI', uni: 'UNI'
+  };
+
+  var CURRENCIES = ('USD EUR GBP JPY CHF CAD AUD NZD CNY HKD SGD INR KRW SEK NOK DKK PLN CZK HUF RON BGN TRY ILS ZAR MXN BRL ISK THB MYR PHP IDR').split(' ');
+
+  /* ---------- units ---------- */
+
+  var UNIT_GROUPS = {
+    length: { mm: 0.001, cm: 0.01, m: 1, km: 1000, in: 0.0254, ft: 0.3048, yd: 0.9144, mi: 1609.344, nmi: 1852 },
+    mass: { mg: 0.000001, g: 0.001, kg: 1, t: 1000, oz: 0.0283495231, lb: 0.45359237, st: 6.35029318 },
+    volume: { ml: 0.001, l: 1, gal: 3.785411784, qt: 0.946352946, pt: 0.473176473, cup: 0.2365882365, floz: 0.0295735296 },
+    speed: { mps: 1, kmh: 0.277777778, mph: 0.44704, kn: 0.514444444 },
+    data: { b: 1, kb: 1024, mb: 1048576, gb: 1073741824, tb: 1099511627776 },
+    time: { s: 1, sec: 1, min: 60, h: 3600, hr: 3600, d: 86400, day: 86400, wk: 604800, week: 604800 }
+  };
+
+  var UNIT_ALIASES = {
+    millimetre: 'mm', millimeter: 'mm', millimetres: 'mm', millimeters: 'mm',
+    centimetre: 'cm', centimeter: 'cm', centimetres: 'cm', centimeters: 'cm',
+    metre: 'm', meter: 'm', metres: 'm', meters: 'm',
+    kilometre: 'km', kilometer: 'km', kilometres: 'km', kilometers: 'km',
+    inch: 'in', inches: 'in', foot: 'ft', feet: 'ft', yard: 'yd', yards: 'yd',
+    mile: 'mi', miles: 'mi', nauticalmile: 'nmi', nauticalmiles: 'nmi',
+    milligram: 'mg', milligrams: 'mg', gram: 'g', grams: 'g',
+    kilogram: 'kg', kilograms: 'kg', kilo: 'kg', kilos: 'kg', tonne: 't', tonnes: 't', ton: 't', tons: 't',
+    ounce: 'oz', ounces: 'oz', pound: 'lb', pounds: 'lb', lbs: 'lb', stone: 'st', stones: 'st',
+    millilitre: 'ml', milliliter: 'ml', millilitres: 'ml', milliliters: 'ml',
+    litre: 'l', liter: 'l', litres: 'l', liters: 'l',
+    gallon: 'gal', gallons: 'gal', quart: 'qt', quarts: 'qt', pint: 'pt', pints: 'pt',
+    cup: 'cup', cups: 'cup', fluidounce: 'floz', fluidounces: 'floz',
+    kmh: 'kmh', kph: 'kmh', mph: 'mph', knot: 'kn', knots: 'kn', mps: 'mps',
+    byte: 'b', bytes: 'b', kilobyte: 'kb', kilobytes: 'kb', megabyte: 'mb', megabytes: 'mb',
+    gigabyte: 'gb', gigabytes: 'gb', terabyte: 'tb', terabytes: 'tb',
+    second: 's', seconds: 's', minute: 'min', minutes: 'min', hour: 'h', hours: 'h',
+    day: 'd', days: 'd', week: 'wk', weeks: 'wk',
+    celsius: 'c', centigrade: 'c', fahrenheit: 'f', kelvin: 'k'
+  };
+
+  /* ---------- state ---------- */
+
+  var messages = [];
+  var context = { site: null, lookup: null, lastBot: '' };
+  var queue = Promise.resolve();
+  var generation = 0;
+  var memory = { name: '', facts: {} };
+  var online = true;
+
+  /* ---------- storage ---------- */
+
+  function safeGet(key) {
+    try { return localStorage.getItem(key); } catch (err) { return null; }
+  }
+
+  function safeSet(key, value) {
+    try { localStorage.setItem(key, value); } catch (err) { /* private mode */ }
+  }
+
+  function loadChat() {
+    try {
+      var parsed = JSON.parse(safeGet(STORE_CHAT) || '[]');
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(function (m) {
+        return m && typeof m.text === 'string' && (m.who === 'bot' || m.who === 'user');
+      }).slice(-MAX_MESSAGES);
+    } catch (err) {
+      return [];
+    }
+  }
+
+  function loadMemory() {
+    try {
+      var parsed = JSON.parse(safeGet(STORE_MEMORY) || 'null');
+      if (parsed && typeof parsed === 'object') {
+        return {
+          name: typeof parsed.name === 'string' ? parsed.name : '',
+          facts: parsed.facts && typeof parsed.facts === 'object' ? parsed.facts : {}
+        };
+      }
+    } catch (err) { /* ignore */ }
+    return { name: '', facts: {} };
+  }
+
+  function saveMemory() {
+    safeSet(STORE_MEMORY, JSON.stringify(memory));
+  }
+
+  function saveChat() {
+    safeSet(STORE_CHAT, JSON.stringify(messages.slice(-MAX_MESSAGES)));
+  }
+
+  /* ---------- small helpers ---------- */
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  function clip(text, max) {
+    var clean = String(text).replace(/\s+/g, ' ').trim();
+    if (clean.length <= max) return clean;
+    var cut = clean.slice(0, max);
+    var stop = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+    return stop > max * 0.5 ? cut.slice(0, stop + 1) : cut.replace(/\s+\S*$/, '') + '…';
+  }
+
+  function fmtNum(n) {
+    if (!isFinite(n)) return String(n);
+    if (Number.isInteger(n)) return n.toLocaleString('en-US');
+    return n.toLocaleString('en-US', { maximumFractionDigits: 6 });
+  }
+
+  function fmtMoney(n, code) {
+    var digits = Math.abs(n) >= 1 ? 2 : 6;
+    return n.toLocaleString('en-US', { minimumFractionDigits: code ? 2 : 0, maximumFractionDigits: digits });
+  }
+
+  function stripHtml(html) {
+    if (!html) return '';
+    try {
+      return new DOMParser().parseFromString(String(html), 'text/html').body.textContent || '';
+    } catch (err) {
+      return String(html).replace(/<[^>]*>/g, '');
+    }
+  }
+
+  function reply(text, opts) {
+    var out = { text: text };
+    if (opts) {
+      if (opts.links) out.links = opts.links;
+      if (opts.chips) out.chips = opts.chips;
+    }
+    return out;
+  }
+
+  function link(href, label) {
+    return { href: href, label: label };
+  }
+
+  function searchLinks(query) {
+    return [link('https://duckduckgo.com/?q=' + encodeURIComponent(query), 'Search the web for “' + clip(query, 48) + '”')];
+  }
+
+  /* ---------- async ---------- */
+
+  var netState = { failed: false, status: 0 };
+
+  function getJSON(url) {
+    if (typeof fetch !== 'function') { netState.failed = true; return Promise.resolve(null); }
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = window.setTimeout(function () {
+      if (controller) controller.abort();
+    }, FETCH_TIMEOUT);
+
+    return fetch(url, controller ? { signal: controller.signal } : undefined)
+      .then(function (res) {
+        if (!res.ok) {
+          netState.status = res.status;
+          if (res.status >= 500 || res.status === 429) netState.failed = true;
+          return null;
+        }
+        return res.json();
+      })
+      .catch(function () {
+        netState.failed = true;
+        return null;
+      })
+      .then(function (data) {
+        window.clearTimeout(timer);
+        return data || null;
+      });
+  }
+
+  /* ---------- rendering ---------- */
+
+  function messageNode(message) {
+    var wrap = el('div', 'msg msg--' + message.who);
+    wrap.appendChild(el('p', 'msg__who', message.who === 'bot' ? 'Duckbot' : 'you'));
+    wrap.appendChild(el('div', 'bubble', message.text));
+
+    if (message.links && message.links.length) {
+      var links = el('div', 'links');
+      message.links.slice(0, 6).forEach(function (item) {
+        var href = String(item && item.href || '');
+        var safe = href.indexOf('\\') === -1 && (/^https?:\/\/[^/]/i.test(href) || /^\.{0,2}\/(?!\/)/.test(href) || /^[a-z0-9._-]+\.html?$/i.test(href));
+        if (!safe) return;
+        var a = el('a', 'linkcard', item.label || 'Open');
+        a.href = item.href;
+        a.rel = 'noopener noreferrer';
+        a.target = '_blank';
+        links.appendChild(a);
+      });
+      if (links.childNodes.length) wrap.appendChild(links);
+    }
+
+    return wrap;
+  }
+
+  function append(message) {
+    logEl.appendChild(messageNode(message));
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function add(who, payload) {
+    var message = typeof payload === 'string' ? { text: payload } : payload;
+    var saved = { who: who, text: message.text };
+    if (message.links && message.links.length) saved.links = message.links;
+    messages.push(saved);
+    if (messages.length > MAX_MESSAGES) messages.shift();
+    append(saved);
+    if (who === 'bot') context.lastBot = message.text;
+    saveChat();
+  }
+
+  function showTyping(label) {
+    var wrap = el('div', 'msg msg--bot typing');
+    wrap.setAttribute('aria-label', 'Duckbot is working');
+    var bubble = el('div', 'bubble');
+    bubble.appendChild(el('span', 'label', label || 'Thinking'));
+    bubble.appendChild(el('i'));
+    bubble.appendChild(el('i'));
+    bubble.appendChild(el('i'));
+    wrap.appendChild(bubble);
+    logEl.appendChild(wrap);
+    logEl.scrollTop = logEl.scrollHeight;
+    return wrap;
+  }
+
+  function renderChips(extra) {
+    var list = (extra || []).concat(DEFAULT_CHIPS);
+    var seen = {};
+    var out = [];
+    list.forEach(function (text) {
+      if (!text || seen[text]) return;
+      seen[text] = true;
+      if (out.length < 5) out.push(text);
+    });
+
+    chipsEl.textContent = '';
+    out.forEach(function (text) {
+      var chip = el('button', 'chip', text);
+      chip.type = 'button';
+      chip.addEventListener('click', function () { sendText(text); });
+      chipsEl.appendChild(chip);
+    });
+  }
+
+  function syncOnline() {
+    onlineEl.checked = online;
+    dotEl.className = 'dot' + (online ? '' : ' dot--off');
+    var tag = document.querySelector('.tag');
+    if (tag) tag.textContent = online ? 'local + live' : 'local';
+  }
+
+  /* ---------- time, weather, text formatting ---------- */
+
+  function weatherLabel(code) {
+    return WEATHER_CODES[code] || 'unknown conditions';
+  }
+
+  function timeInZone(tz) {
+    try {
+      return new Intl.DateTimeFormat('en-GB', {
+        timeZone: tz, weekday: 'long', hour: '2-digit', minute: '2-digit', hour12: false
+      }).format(new Date());
+    } catch (err) {
+      return '';
+    }
+  }
+
+  /* ---------- local tools ---------- */
+
+  function toRoman(n) {
+    if (!Number.isInteger(n) || n < 1 || n > 3999) return null;
+    var map = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+    var out = '';
+    map.forEach(function (pair) {
+      while (n >= pair[0]) { out += pair[1]; n -= pair[0]; }
+    });
+    return out;
+  }
+
+  function fromRoman(value) {
+    var s = String(value).toUpperCase();
+    if (!/^[IVXLCDM]+$/.test(s)) return null;
+    var map = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 };
+    var total = 0;
+    for (var i = 0; i < s.length; i++) {
+      var now = map[s[i]];
+      var next = map[s[i + 1]] || 0;
+      total += now < next ? -now : now;
+    }
+    return total;
+  }
+
+  function isPrime(n) {
+    if (!Number.isInteger(n) || n < 2) return false;
+    if (n % 2 === 0) return n === 2;
+    for (var i = 3; i * i <= n; i += 2) if (n % i === 0) return false;
+    return true;
+  }
+
+  function gcd(a, b) {
+    a = Math.abs(a); b = Math.abs(b);
+    while (b) { var t = b; b = a % b; a = t; }
+    return a;
+  }
+
+  function utf8Bytes(text) {
+    if (window.TextEncoder) return new TextEncoder().encode(text);
+    var encoded = unescape(encodeURIComponent(text));
+    var bytes = new Uint8Array(encoded.length);
+    for (var i = 0; i < encoded.length; i++) bytes[i] = encoded.charCodeAt(i);
+    return bytes;
+  }
+
+  function b64encode(text) {
+    var bytes = utf8Bytes(text);
+    var binary = '';
+    bytes.forEach(function (b) { binary += String.fromCharCode(b); });
+    return btoa(binary);
+  }
+
+  function b64decode(text) {
+    var binary = atob(text.replace(/\s+/g, ''));
+    var bytes = new Uint8Array(binary.length);
+    for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    if (window.TextDecoder) return new TextDecoder().decode(bytes);
+    return decodeURIComponent(escape(binary));
+  }
+
+  function hexToRgb(hex) {
+    var h = hex.replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    if (!/^[0-9a-f]{6}$/i.test(h)) return null;
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
+
+  function rgbToHex(r, g, b) {
+    return '#' + [r, g, b].map(function (v) {
+      var n = Math.max(0, Math.min(255, Math.round(v)));
+      return n.toString(16).padStart(2, '0');
+    }).join('');
+  }
+
+  function randomInt(max) {
+    if (window.crypto && window.crypto.getRandomValues) {
+      var buf = new Uint32Array(1);
+      window.crypto.getRandomValues(buf);
+      return buf[0] % max;
+    }
+    return Math.floor(Math.random() * max);
+  }
+
+  function uuid() {
+    try {
+      if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+    } catch (err) { /* insecure context */ }
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+      var r = randomInt(16);
+      var v = c === 'x' ? r : (r % 4) + 8;
+      return v.toString(16);
+    });
+  }
+
+  function makePassword(length) {
+    var chars = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%^&*-_=+';
+    var out = '';
+    for (var i = 0; i < length; i++) out += chars[randomInt(chars.length)];
+    return out;
+  }
+
+  /* ---------- calculator ---------- */
+
+  var FUNCTIONS = {
+    sqrt: Math.sqrt, abs: Math.abs, round: Math.round, floor: Math.floor, ceil: Math.ceil,
+    log: Math.log10, ln: Math.log, exp: Math.exp, sin: Math.sin, cos: Math.cos, tan: Math.tan
+  };
+
+  function calculate(source) {
+    var s = String(source).toLowerCase()
+      .replace(/what is|what's|whats|calculate|compute|solve|equals|=/g, '')
+      .replace(/\s+/g, '')
+      .replace(/[x×]/g, '*')
+      .replace(/÷/g, '/')
+      .replace(/π/g, 'pi');
+
+    if (!s) return null;
+    if (!/^[\d+\-*/%^().!a-z]+$/.test(s)) return null;
+    if (!/\d/.test(s)) return null;
+    if (!/[+\-*/%^!]|sqrt|abs|round|floor|ceil|log|ln|exp|sin|cos|tan|pi|e/.test(s)) return null;
+
+    var i = 0;
+
+    function number() {
+      var start = i;
+      while (i < s.length && /[\d.]/.test(s[i])) i++;
+      if (start === i) throw new Error('number');
+      var value = Number(s.slice(start, i));
+      if (!isFinite(value)) throw new Error('number');
+      return value;
+    }
+
+    function identifier() {
+      var start = i;
+      while (i < s.length && /[a-z]/.test(s[i])) i++;
+      return s.slice(start, i);
+    }
+
+    function factor() {
+      if (s[i] === '+') { i++; return factor(); }
+      if (s[i] === '-') { i++; return -factor(); }
+      if (s[i] === '(') {
+        i++;
+        var value = expression();
+        if (s[i] !== ')') throw new Error('paren');
+        i++;
+        return value;
+      }
+      if (/[a-z]/.test(s[i])) {
+        var name = identifier();
+        if (name === 'pi') return Math.PI;
+        if (name === 'e') return Math.E;
+        if (FUNCTIONS[name]) {
+          var argument;
+          if (s[i] === '(') {
+            i++;
+            argument = expression();
+            if (s[i] !== ')') throw new Error('paren');
+            i++;
+          } else {
+            argument = factor();
+          }
+          return FUNCTIONS[name](argument);
+        }
+        throw new Error('name');
+      }
+      return number();
+    }
+
+    function postfix() {
+      var value = factor();
+      while (s[i] === '!') {
+        i++;
+        if (value < 0 || value > 170 || !Number.isInteger(value)) throw new Error('factorial');
+        var total = 1;
+        for (var n = 2; n <= value; n++) total *= n;
+        value = total;
+      }
+      return value;
+    }
+
+    function power() {
+      var base = postfix();
+      if (s[i] === '^') {
+        i++;
+        return Math.pow(base, power());
+      }
+      return base;
+    }
+
+    function term() {
+      var value = power();
+      while (s[i] === '*' || s[i] === '/' || s[i] === '%') {
+        var op = s[i++];
+        var right = power();
+        if ((op === '/' || op === '%') && right === 0) throw new Error('zero');
+        value = op === '*' ? value * right : op === '/' ? value / right : value % right;
+      }
+      return value;
+    }
+
+    function expression() {
+      var value = term();
+      while (s[i] === '+' || s[i] === '-') {
+        var op = s[i++];
+        var right = term();
+        value = op === '+' ? value + right : value - right;
+      }
+      return value;
+    }
+
+    try {
+      var result = expression();
+      if (i !== s.length || !isFinite(result)) return null;
+      return result;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  /* ---------- unit conversion ---------- */
+
+  function normalizeUnit(unit) {
+    var u = unit.toLowerCase().replace(/[°.\s]/g, '');
+    return UNIT_ALIASES[u] || u;
+  }
+
+  function convertUnits(amount, fromRaw, toRaw) {
+    var from = normalizeUnit(fromRaw);
+    var to = normalizeUnit(toRaw);
+
+    if (['c', 'f', 'k'].indexOf(from) !== -1 && ['c', 'f', 'k'].indexOf(to) !== -1) {
+      var celsius = from === 'c' ? amount : from === 'f' ? (amount - 32) * 5 / 9 : amount - 273.15;
+      var out = to === 'c' ? celsius : to === 'f' ? celsius * 9 / 5 + 32 : celsius + 273.15;
+      var label = { c: '°C', f: '°F', k: 'K' };
+      return { value: out, label: label[to] };
+    }
+
+    for (var groupName in UNIT_GROUPS) {
+      var group = UNIT_GROUPS[groupName];
+      if (group[from] != null && group[to] != null) {
+        return { value: amount * group[from] / group[to], label: to };
+      }
+    }
+    return null;
+  }
+
+  /* ---------- date tools ---------- */
+
+  function parseDateToken(token) {
+    var t = token.trim().toLowerCase();
+    if (!t) return null;
+    if (t === 'today') return Date.now();
+    if (t === 'tomorrow') return Date.now() + 86400000;
+    if (t === 'yesterday') return Date.now() - 86400000;
+    var m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
+    m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (m) return new Date(Number(m[3]), Number(m[1]) - 1, Number(m[2])).getTime();
+    return null;
+  }
+
+  function dayLabel(timestamp) {
+    return new Date(timestamp).toLocaleDateString('en-GB', {
+      weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+    });
+  }
+
+  /* ---------- lookups ---------- */
+
+  function wikiSearch(query) {
+    var url = 'https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=' +
+      encodeURIComponent(query) + '&srlimit=1&format=json&origin=*';
+    return getJSON(url).then(function (data) {
+      var hit = data && data.query && data.query.search && data.query.search[0];
+      if (!hit) return null;
+      var page = encodeURIComponent(hit.title.replace(/ /g, '_'));
+      return getJSON('https://en.wikipedia.org/api/rest_v1/page/summary/' + page);
+    });
+  }
+
+  function wikiReply(summary, originalQuery) {
+    if (!summary || !summary.extract) return null;
+    if (summary.type === 'disambiguation') {
+      return reply('“' + summary.title + '” has several meanings. Try a more specific name, or search the web.', {
+        links: [{ href: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(summary.title.replace(/ /g, '_')), label: 'See the options on Wikipedia' }].concat(searchLinks(originalQuery)),
+        chips: ['Look up the Antikythera mechanism']
+      });
+    }
+    context.lookup = summary;
+    var head = summary.description ? summary.description.charAt(0).toUpperCase() + summary.description.slice(1) : '';
+    var body = clip(summary.extract, 720);
+    var text = (head ? head + '\n\n' : '') + body;
+    return reply(text, {
+      links: [{ href: summary.content_urls && summary.content_urls.desktop ? summary.content_urls.desktop.page : 'https://en.wikipedia.org/wiki/' + encodeURIComponent(summary.title.replace(/ /g, '_')), label: 'Read “' + summary.title + '” on Wikipedia' }],
+      chips: ['Tell me more', 'Look up the Antikythera mechanism']
+    });
+  }
+
+  function weatherFor(city) {
+    return getJSON('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(city) + '&count=1&language=en&format=json')
+      .then(function (geo) {
+        var place = geo && geo.results && geo.results[0];
+        if (!place) return null;
+        return getJSON('https://api.open-meteo.com/v1/forecast?latitude=' + place.latitude +
+          '&longitude=' + place.longitude +
+          '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m' +
+          '&timezone=auto&forecast_days=1').then(function (data) {
+          if (!data || !data.current) return null;
+          var c = data.current;
+          var placeName = place.name + (place.country ? ', ' + place.country : '');
+          var lines = [
+            placeName + ' — ' + Math.round(c.temperature_2m) + '°C, ' + weatherLabel(c.weather_code),
+            'Feels like ' + Math.round(c.apparent_temperature) + '°C · humidity ' + Math.round(c.relative_humidity_2m) + '% · wind ' + Math.round(c.wind_speed_10m) + ' km/h'
+          ];
+          if (place.timezone) {
+            var local = timeInZone(place.timezone);
+            if (local) lines.push('Local time ' + local + ' (' + place.timezone + ')');
+          }
+          return reply(lines.join('\n'), {
+            links: [{ href: 'https://open-meteo.com/', label: 'Forecast data from Open-Meteo' }],
+            chips: ['Weather in London', 'Weather in Tokyo', 'Weather in New York']
+          });
+        });
+      });
+  }
+
+  function defineWord(word) {
+    return getJSON('https://en.wiktionary.org/api/rest_v1/page/definition/' + encodeURIComponent(word)).then(function (data) {
+      var entries = data && data.en;
+      if (!entries || !entries.length) return null;
+      var blocks = [];
+      entries.slice(0, 2).forEach(function (entry) {
+        var defs = (entry.definitions || []).slice(0, 2).map(function (d, index) {
+          var clean = stripHtml(d.definition).replace(/\s+/g, ' ').trim();
+          return (index + 1) + '. ' + clean;
+        }).filter(Boolean);
+        if (defs.length) blocks.push(entry.partOfSpeech + '\n' + defs.join('\n'));
+      });
+      if (!blocks.length) return null;
+      return reply(blocks.join('\n\n'), {
+        links: [{ href: 'https://en.wiktionary.org/wiki/' + encodeURIComponent(word), label: '“' + word + '” on Wiktionary' }],
+        chips: ['Define serendipity']
+      });
+    });
+  }
+
+  function convertCurrency(amount, from, to) {
+    if (CURRENCIES.indexOf(from) === -1) return Promise.resolve(null);
+    return getJSON('https://api.frankfurter.dev/v1/latest?base=' + from + '&symbols=' + to).then(function (data) {
+      var rate = data && data.rates && data.rates[to];
+      if (!rate) return null;
+      var converted = amount * rate;
+      var lines = [
+        amount.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' ' + from + ' = ' +
+          fmtMoney(converted, to) + ' ' + to,
+        '1 ' + from + ' = ' + rate.toFixed(4) + ' ' + to + ' · 1 ' + to + ' = ' + (1 / rate).toFixed(4) + ' ' + from,
+        data.date ? 'ECB reference rate, ' + data.date : ''
+      ].filter(Boolean);
+      return reply(lines.join('\n'), {
+        links: [{ href: 'https://www.frankfurter.dev/', label: 'Rates from Frankfurter (ECB)' }],
+        chips: ['100 USD to EUR', '100 EUR to GBP']
+      });
+    });
+  }
+
+  function cryptoPrice(name) {
+    var symbol = CRYPTO[name.toLowerCase().trim()];
+    if (!symbol) return Promise.resolve(null);
+    return getJSON('https://api.coinbase.com/v2/prices/' + symbol + '-USD/spot').then(function (data) {
+      var price = data && data.data && Number(data.data.amount);
+      if (!price) return null;
+      var pretty = price >= 1
+        ? price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        : price.toFixed(6);
+      return reply(name.replace(/\b\w/g, function (ch) { return ch.toUpperCase(); }) + ' (' + symbol + ')\n$' + pretty + ' USD', {
+        links: [{ href: 'https://www.coinbase.com/price/' + name.toLowerCase().trim().replace(/\s+/g, '-'), label: 'Price on Coinbase' }],
+        chips: ['Price of bitcoin', 'Price of ethereum']
+      });
+    });
+  }
+
+  function timeInCity(city) {
+    return getJSON('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(city) + '&count=1&language=en&format=json')
+      .then(function (geo) {
+        var place = geo && geo.results && geo.results[0];
+        if (!place || !place.timezone) return null;
+        var local = timeInZone(place.timezone);
+        if (!local) return null;
+        return reply('It is ' + local + ' in ' + place.name + (place.country ? ', ' + place.country : '') + '.\nTime zone: ' + place.timezone, {
+          chips: ['Time in Tokyo', 'Time in New York']
+        });
+      });
+  }
+
+  function npmPackage(name) {
+    return getJSON('https://registry.npmjs.org/' + encodeURIComponent(name) + '/latest').then(function (data) {
+      if (!data || !data.version) return null;
+      var lines = [data.name + ' ' + data.version];
+      if (data.description) lines.push(clip(stripHtml(data.description), 220));
+      var meta = [];
+      if (data.license) meta.push('license ' + data.license);
+      if (data.engines && data.engines.node) meta.push('node ' + data.engines.node);
+      if (meta.length) lines.push(meta.join(' · '));
+      return reply(lines.join('\n'), {
+        links: [{ href: 'https://www.npmjs.com/package/' + encodeURIComponent(data.name), label: 'Open on npm' }],
+        chips: ['npm react', 'npm vite']
+      });
+    });
+  }
+
+  function githubRepo(slug) {
+    return getJSON('https://api.github.com/repos/' + slug).then(function (data) {
+      if (!data || !data.full_name) return null;
+      var lines = [
+        data.full_name + (data.description ? ' — ' + clip(data.description, 180) : ''),
+        '★ ' + (data.stargazers_count || 0).toLocaleString('en-US') +
+          ' · ' + (data.language || 'no language') +
+          ' · ' + (data.open_issues_count || 0).toLocaleString('en-US') + ' open issues'
+      ];
+      return reply(lines.join('\n'), {
+        links: [{ href: data.html_url, label: 'Open ' + data.full_name + ' on GitHub' }],
+        chips: ['github facebook/react', 'github torvalds/linux']
+      });
+    });
+  }
+
+  function findBooks(query) {
+    var url = 'https://openlibrary.org/search.json?q=' + encodeURIComponent(query) +
+      '&limit=3&fields=title,author_name,first_publish_year,key';
+    return getJSON(url).then(function (data) {
+      var docs = data && data.docs;
+      if (!docs || !docs.length) return null;
+      var lines = docs.map(function (book) {
+        var author = book.author_name && book.author_name[0];
+        var year = book.first_publish_year ? ' (' + book.first_publish_year + ')' : '';
+        return '• ' + book.title + (author ? ' — ' + author : '') + year;
+      });
+      return reply('Books matching “' + query + '”:\n' + lines.join('\n'), {
+        links: [{ href: 'https://openlibrary.org/search?q=' + encodeURIComponent(query), label: 'Search Open Library' }],
+        chips: ['Books about space', 'Books about Rome']
+      });
+    });
+  }
+
+  function techNews(query) {
+    if (query) {
+      return getJSON('https://hn.algolia.com/api/v1/search?query=' + encodeURIComponent(query) + '&tags=story&hitsPerPage=5').then(function (data) {
+        var hits = data && data.hits;
+        if (!hits || !hits.length) return null;
+        var lines = hits.map(function (story) {
+          return '• ' + clip(story.title, 90) + ' — ' + (story.points || 0) + ' points';
+        });
+        return reply('Hacker News on “' + query + '”:\n' + lines.join('\n'), {
+          links: [{ href: 'https://hn.algolia.com/?q=' + encodeURIComponent(query), label: 'Search Hacker News' }],
+          chips: ['Hacker news', 'News about AI']
+        });
+      });
+    }
+
+    return getJSON('https://hacker-news.firebaseio.com/v0/topstories.json').then(function (ids) {
+      if (!ids || !ids.length) return null;
+      var top = ids.slice(0, 5);
+      return Promise.all(top.map(function (id) {
+        return getJSON('https://hacker-news.firebaseio.com/v0/item/' + id + '.json');
+      })).then(function (items) {
+        var stories = items.filter(Boolean);
+        if (!stories.length) return null;
+        var lines = stories.map(function (story) {
+          return '• ' + clip(story.title, 90) + ' — ' + (story.score || 0) + ' points';
+        });
+        return reply('Top of Hacker News right now:\n' + lines.join('\n'), {
+          links: [{ href: 'https://news.ycombinator.com/', label: 'Open Hacker News' }],
+          chips: ['News about AI', 'News about browsers']
+        });
+      });
+    });
+  }
+
+  /* ---------- routing ---------- */
+
+  function findSite(text) {
+    var padded = ' ' + text.toLowerCase().replace(/[^a-z0-9]+/g, ' ') + ' ';
+    var best = null;
+    var bestScore = 0;
+    SITES.forEach(function (site) {
+      var score = 0;
+      site.tokens.forEach(function (token) {
+        if (padded.indexOf(' ' + token + ' ') !== -1) score += token.length;
+      });
+      if (score > bestScore) {
+        bestScore = score;
+        best = site;
+      }
+    });
+    return bestScore >= 3 ? best : null;
+  }
+
+  function exactSite(text) {
+    var wanted = ' ' + text.toLowerCase()
+      .replace(/^(?:what(?:'s| is)|tell me about|what are)\s+/, '')
+      .replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+    var found = null;
+    SITES.forEach(function (site) {
+      var name = ' ' + site.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+      if (wanted === name) found = site;
+    });
+    return found;
+  }
+
+  function siteLinks(sites) {
+    return sites.map(function (site) { return link(site.path, site.name); });
+  }
+
+  function route(text) {
+    var clean = text.trim();
+    clean = clean.replace(/^(?:please|kindly)\b\s*/i, '').replace(/^(?:can|could|would|will) you\b\s*(?:please\b\s*)?/i, '').trim();
+    var low = clean.toLowerCase();
+    var base = low.replace(/[!.?]+$/, '').trim();
+    if (!base) {
+      return ok('I\'m here. Ask a question, or type “help” to see what I can do.', {
+        chips: ['What can you do?', 'Look up the Eiffel Tower']
+      });
+    }
+    if (!/^(?:(?:open|show|link|give me) (?:it|that|that one|the link)|what is it|what'?s it|tell me more|more|go on|keep going|again|say that again|repeat)$/.test(base)) {
+      context.site = null;
+      context.lookup = null;
+    }
+    var askBase = base.replace(/^(?:what is|what's|how much is)\s+/, '').replace(/^convert\s+/, '');
+    var site = findSite(base);
+
+    function ok(replyText, opts) {
+      return { run: function () { return reply(replyText, opts); } };
+    }
+
+    function lookup(status, task) {
+      return {
+        status: status,
+        run: function () {
+          if (!online) {
+            return reply('Online lookups are switched off. Turn “Online” on in the header, then ask again.', {
+              chips: ['What can you do?']
+            });
+          }
+          netState.failed = false;
+          netState.status = 0;
+          return task().then(function (result) {
+            if (result) return result;
+            if (netState.status === 401 || netState.status === 403) {
+              return reply('That service refused the request — probably a rate limit on this network. Try again in a few minutes.', {
+                chips: [clean]
+              });
+            }
+            if (netState.failed) {
+              return reply('I couldn\'t reach that service just now. Check your connection, or try again in a moment.', {
+                chips: [clean]
+              });
+            }
+            return reply('I couldn\'t find that one. Try a different spelling, or search the web.', {
+              links: searchLinks(clean)
+            });
+          });
+        }
+      };
+    }
+
+    /* ----- commands ----- */
+
+    if (/^(clear|reset|start over|new chat|forget the chat)$/.test(base)) {
+      return ok('Fresh start. What do you want to look at?');
+    }
+
+    if (/^(help|help me|\?|commands|what can you do|what do you do|capabilities|what are you)$/.test(base) ||
+        /what can you do/.test(base)) {
+      return ok(
+        'I have three kinds of tricks.\n\n' +
+        'Look things up (needs Online):\n' +
+        '• “look up Ada Lovelace”, “who is Ada Lovelace” (general questions go to Wikipedia)\n' +
+        '• “weather in Tokyo”, “time in Lisbon”\n' +
+        '• “define serendipity”\n' +
+        '• “100 usd to eur”, “price of bitcoin”\n' +
+        '• “npm react”, “github facebook/react”\n' +
+        '• “books about Dune”, “hacker news”, “news about AI”\n\n' +
+        'Work things out locally:\n' +
+        '• math: “2 + 2 * 3”, “sqrt(144)”, “10!”, “15% of 240”\n' +
+        '• units: “10 km to miles”, “72 f to c”, “1 gb to mb”\n' +
+        '• dates: “days until 2027-01-01”, “date in 30 days”\n' +
+        '• text: “count words in …”, “uppercase …”, “reverse …”\n' +
+        '• encodings: “base64 encode hello”, “#b78cff to rgb”\n' +
+        '• numbers: “is 97 prime”, “gcd 12 18”, “roman 1987”, “fib 10”\n' +
+        '• random: “password 20”, “uuid”, “random number 1-100”\n\n' +
+        'Memory:\n' +
+        '• “my name is Sam”, “remember my editor is vim”, “what is my editor”\n\n' +
+        'Sites: “open gem clicker”, “what is dot swarm”, “list sites”.',
+        { chips: ['Look up the Eiffel Tower', 'Weather in Paris', '10 km to miles', 'my name is Sam'] }
+      );
+    }
+
+    /* ----- memory ----- */
+
+    var nameMatch = clean.match(/^(?:my name is|call me|i am called)\s+(.{1,40})$/i);
+    if (nameMatch) {
+      memory.name = nameMatch[1].trim().replace(/\s+/g, ' ').replace(/[.!?]+$/, '');
+      saveMemory();
+      return ok('Noted, ' + memory.name + '. I\'ll remember that in this browser.', { chips: ['What is my name?'] });
+    }
+
+    if (/^(?:what'?s|what is) my name\??$/.test(base)) {
+      return ok(memory.name
+        ? 'You told me your name is ' + memory.name + '.'
+        : 'You haven\'t told me. Say “my name is …”.');
+    }
+
+    var remember = clean.match(/^remember\s+(?:that\s+)?(.{1,50}?)\s+(?:is|are)\s+(.{1,200})$/i);
+    if (remember) {
+      var factKey = remember[1].replace(/^my\s+/i, '').trim().replace(/[.!?]+$/, '').toLowerCase();
+      memory.facts[factKey] = remember[2].trim().replace(/[.!?]+$/, '');
+      saveMemory();
+      return ok('Remembered: your ' + factKey + ' is ' + memory.facts[factKey] + '.', { chips: ['What is my ' + factKey + '?'] });
+    }
+
+    var recall = clean.match(/^(?:what'?s|what is) my\s+(.{1,60})\??$/i);
+    if (recall && recall[1] !== 'name') {
+      var wanted = recall[1].replace(/^my\s+/i, '').trim().replace(/[.!?]+$/, '').toLowerCase();
+      return ok(memory.facts[wanted]
+        ? 'Your ' + wanted + ' is ' + memory.facts[wanted] + '.'
+        : 'I don\'t have that stored. Say “remember my ' + wanted + ' is …”.');
+    }
+
+    if (/^forget (everything|all)$/.test(base)) {
+      memory = { name: '', facts: {} };
+      saveMemory();
+      return ok('Forgotten. Clean slate.');
+    }
+
+    var forget = base.match(/^forget (?:my )?(.{1,50})$/);
+    if (forget) {
+      var gone = forget[1].trim();
+      var existed = gone in memory.facts;
+      delete memory.facts[gone];
+      saveMemory();
+      return ok(existed ? 'Forgotten: ' + gone + '.' : 'I didn\'t have anything stored for ' + gone + '.');
+    }
+
+    /* ----- conversation follow-ups ----- */
+
+    if (/^(open|show|link|give me) (it|that|that one|the link)$/.test(base)) {
+      if (context.site) {
+        return ok('Here you go: ' + context.site.name + '. ' + context.site.blurb, {
+          links: [link(context.site.path, 'Open ' + context.site.name)]
+        });
+      }
+      return ok('Open what? Name a site — “open gem clicker”.', { chips: ['Open Gem Clicker'] });
+    }
+
+    if (/^(what is it|what'?s it)$/.test(base) && context.site) {
+      return ok(context.site.name + ' is ' + context.site.blurb, {
+        links: [link(context.site.path, 'Open ' + context.site.name)]
+      });
+    }
+
+    if (/^(tell me more|more|go on|keep going)$/.test(base)) {
+      if (context.lookup) {
+        var moreText = clip(context.lookup.extract, 1600);
+        return ok(moreText, {
+          links: [link(context.lookup.content_urls && context.lookup.content_urls.desktop
+            ? context.lookup.content_urls.desktop.page
+            : 'https://en.wikipedia.org/wiki/' + encodeURIComponent(context.lookup.title.replace(/ /g, '_')),
+            'Read the full article')]
+        });
+      }
+      if (context.site) {
+        return ok(context.site.name + ' is ' + context.site.blurb, {
+          links: [link(context.site.path, 'Open ' + context.site.name)]
+        });
+      }
+      return ok('More about what? Try a site name or a lookup.');
+    }
+
+    if (/^(again|say that again|repeat)$/.test(base) && context.lastBot) {
+      return ok(context.lastBot);
+    }
+
+    /* ----- sites ----- */
+
+    if (/^(list|show|what) (the )?(sites|projects)$/.test(base) || /^(sites|projects|site list)$/.test(base)) {
+      return ok('The homepage has these five besides me:\n' + SITES.map(function (s) { return '• ' + s.name; }).join('\n'), {
+        links: siteLinks(SITES),
+        chips: ['Open Gem Clicker', 'What is Dot Swarm']
+      });
+    }
+
+    if (/^(open|show|go to|goto|play|launch|take me to|visit|link to)\b/.test(base)) {
+      if (site) {
+        context.site = site;
+        return ok('Here you go: ' + site.name + '. It\'s ' + site.blurb, {
+          links: [link(site.path, 'Open ' + site.name)],
+          chips: ['What is ' + site.name + '?']
+        });
+      }
+      return ok('Which one? I know:\n' + SITES.map(function (s) { return '• ' + s.name; }).join('\n'), {
+        links: siteLinks(SITES),
+        chips: ['Open Gem Clicker', 'Open Dot Swarm']
+      });
+    }
+
+    var exact = exactSite(base);
+    if (exact) {
+      context.site = exact;
+      return ok(exact.name + ' is ' + exact.blurb, {
+        links: [link(exact.path, 'Open ' + exact.name)],
+        chips: ['Open ' + exact.name]
+      });
+    }
+
+    /* ----- local tools ----- */
+
+    var percent = askBase.match(/^(\d+(?:\.\d+)?)\s*%?\s*(?:percent\s+)?of\s+(\d+(?:\.\d+)?)$/);
+    if (percent) {
+      var pct = Number(percent[1]);
+      var whole = Number(percent[2]);
+      return ok(pct + '% of ' + fmtNum(whole) + ' is ' + fmtNum(whole * pct / 100) + '.');
+    }
+
+    var daysBetween = base.match(/^days (?:between|from)\s+(.+?)\s+(?:and|to)\s+(.+)$/);
+    if (daysBetween) {
+      var start = parseDateToken(daysBetween[1]);
+      var end = parseDateToken(daysBetween[2]);
+      if (start != null && end != null) {
+        var days = Math.round((end - start) / 86400000);
+        return ok(dayLabel(start) + ' → ' + dayLabel(end) + '\n' + Math.abs(days) + (Math.abs(days) === 1 ? ' day' : ' days') + (days < 0 ? ' (end is earlier)' : '') + '.');
+      }
+    }
+
+    var until = base.match(/^days until\s+(.+)$/);
+    if (until) {
+      var target = parseDateToken(until[1]);
+      if (target != null) {
+        var now = Date.now();
+        var diff = Math.ceil((target - now) / 86400000);
+        return ok(dayLabel(target) + '\n' + (diff >= 0 ? diff + ' days from today.' : Math.abs(diff) + ' days ago.'));
+      }
+    }
+
+    var relative = base.match(/^(?:what(?:'s| is) the date\s+)?(?:date\s+)?in\s+(\d{1,4})\s+days?$/) ||
+      base.match(/^(\d{1,4})\s+days? from (?:now|today)$/);
+    if (relative) {
+      var when = Date.now() + Number(relative[1]) * 86400000;
+      return ok('In ' + relative[1] + ' days it will be ' + dayLabel(when) + '.');
+    }
+
+    var dayOf = base.match(/^(?:what day is|what day was|what date is)\s+(.+)$/);
+    if (dayOf) {
+      var stamp = parseDateToken(dayOf[1]);
+      if (stamp != null) return ok(dayLabel(stamp) + '.');
+    }
+
+    var wordsCount = clean.match(/^count (?:the )?words? in\s+(.+)$/i);
+    if (wordsCount) {
+      var words = wordsCount[1].trim().split(/\s+/).filter(Boolean);
+      return ok('That is ' + words.length + ' word' + (words.length === 1 ? '' : 's') + ' and ' + wordsCount[1].length + ' characters.');
+    }
+
+    var charsCount = clean.match(/^count (?:the )?characters? in\s+(.+)$/i);
+    if (charsCount) return ok('That is ' + charsCount[1].length + ' characters long.');
+
+    var upper = clean.match(/^(?:uppercase|upper case|shout)\s+(.+)$/i);
+    if (upper) return ok(upper[1].toUpperCase());
+
+    var lower = clean.match(/^(?:lowercase|lower case)\s+(.+)$/i);
+    if (lower) return ok(lower[1].toLowerCase());
+
+    var reverse = clean.match(/^reverse\s+(.+)$/i);
+    if (reverse) return ok(reverse[1].split('').reverse().join(''));
+
+    var b64 = clean.match(/^base64 (encode|decode)\s+(.+)$/i);
+    if (b64) {
+      try {
+        return ok(b64[1] === 'encode' ? b64encode(b64[2]) : b64decode(b64[2]));
+      } catch (err) {
+        return ok('That isn\'t valid base64.');
+      }
+    }
+
+    if (/\b(rgb|hex)\b/.test(base)) {
+      var hexMatch = clean.match(/#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})\b/);
+      var rgbMatch = clean.match(/rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)/i);
+      if (hexMatch) {
+        var rgb = hexToRgb(hexMatch[1]);
+        if (rgb) return ok('#' + hexMatch[1] + ' is rgb(' + rgb.join(', ') + ').');
+      }
+      if (rgbMatch) {
+        return ok('rgb(' + [rgbMatch[1], rgbMatch[2], rgbMatch[3]].join(', ') + ') is ' +
+          rgbToHex(Number(rgbMatch[1]), Number(rgbMatch[2]), Number(rgbMatch[3])) + '.');
+      }
+    }
+
+    if (/^password(?:\s+(\d{1,3}))?$/.test(base)) {
+      var length = Math.max(8, Math.min(64, Number(base.split(/\s+/)[1] || 16)));
+      return ok(makePassword(length) + '\n\nGenerated locally with your browser\'s crypto.' , { chips: ['Password 32', 'UUID'] });
+    }
+
+    if (/^(uuid|guid)$/.test(base)) {
+      return ok(uuid() + '\n\nVersion 4 UUID.');
+    }
+
+    var random = base.match(/^random(?: number)?(?:\s+(?:between\s+)?(-?\d+)\s*(?:-|to|and)\s*(-?\d+))?$/) ||
+      base.match(/^random(?: number)?\s+(-?\d+)$/);
+    if (random) {
+      var lo, hi;
+      if (random[2] != null) { lo = Number(random[1]); hi = Number(random[2]); }
+      else if (random[1] != null) { lo = 1; hi = Number(random[1]); }
+      else { lo = 1; hi = 100; }
+      if (lo > hi) { var swap = lo; lo = hi; hi = swap; }
+      return ok('Random number between ' + lo + ' and ' + hi + ': ' + (lo + randomInt(hi - lo + 1)));
+    }
+
+    var prime = base.match(/^is\s+(\d{1,12})\s+prime\??$/);
+    if (prime) {
+      var n = Number(prime[1]);
+      if (isPrime(n)) return ok(n.toLocaleString('en-US') + ' is prime.');
+      var factor = null;
+      for (var f = 2; f * f <= n; f++) if (n % f === 0) { factor = f; break; }
+      return ok(n.toLocaleString('en-US') + ' isn\'t prime' + (factor ? ' — it\'s divisible by ' + factor + '.' : '.'));
+    }
+
+    var factorial = base.match(/^(\d{1,3})\s+(?:factorial|!)$/);
+    if (factorial) {
+      var value = Number(factorial[1]);
+      if (value > 170) return ok('That\'s too big to hold exactly. Try something under 170.');
+      var total = 1;
+      for (var k = 2; k <= value; k++) total *= k;
+      return ok(value + '! = ' + fmtNum(total));
+    }
+
+    var gcdMatch = base.match(/^(gcd|lcm)\s+(\d+)\s+(\d+)$/);
+    if (gcdMatch) {
+      var a = Number(gcdMatch[2]);
+      var b = Number(gcdMatch[3]);
+      var common = (a === 0 || b === 0) ? 0 : gcd(a, b);
+      return ok(gcdMatch[1] === 'gcd'
+        ? 'gcd(' + a + ', ' + b + ') = ' + (a === 0 && b === 0 ? 0 : gcd(a, b))
+        : 'lcm(' + a + ', ' + b + ') = ' + (common ? a / common * b : 0));
+    }
+
+    var fib = base.match(/^fib(?:onacci)?\s+(\d{1,2})$/);
+    if (fib) {
+      var count = Math.min(Number(fib[1]), 30);
+      if (count < 1) return ok('Ask for at least one term, like “fib 10”.');
+      var series = [0, 1];
+      while (series.length < count) series.push(series[series.length - 1] + series[series.length - 2]);
+      return ok('First ' + count + ' Fibonacci numbers:\n' + series.slice(0, count).join(', '));
+    }
+
+    var roman = base.match(/^roman\s+(?:numeral\s+)?(?:of\s+|for\s+)?(\d{1,4})$/);
+    if (roman) {
+      var romanValue = toRoman(Number(roman[1]));
+      if (romanValue) return ok(roman[1] + ' in Roman numerals is ' + romanValue + '.');
+      return ok('I can do 1 to 3999.');
+    }
+
+    var fromRomanMatch = base.match(/^roman\s+([ivxlcdm]{1,20})$/i);
+    if (fromRomanMatch) {
+      var numeric = fromRoman(fromRomanMatch[1]);
+      if (numeric) return ok(fromRomanMatch[1].toUpperCase() + ' is ' + numeric + '.');
+    }
+
+    var conversion = askBase.match(/^(-?\d+(?:[.,]\d+)?)\s*([a-z°]+)\s*(?:to|in|into)\s*([a-z°]+)$/);
+    if (conversion) {
+      var amount = Number(conversion[1].replace(',', '.'));
+      var converted = convertUnits(amount, conversion[2], conversion[3]);
+      if (converted) {
+        return ok(fmtNum(amount) + ' ' + conversion[2] + ' = ' +
+          converted.value.toLocaleString('en-US', { maximumFractionDigits: 6 }) + ' ' + converted.label + '.');
+      }
+      var curRegex = askBase;
+      var currencyMatch = curRegex.match(/^(\d+(?:[.,]\d+)?)\s*([a-z]{3})\s+(?:to|in|into)\s+([a-z]{3})$/);
+      if (currencyMatch) {
+        var curAmount = Number(currencyMatch[1].replace(',', '.'));
+        var fromCur = currencyMatch[2].toUpperCase();
+        var toCur = currencyMatch[3].toUpperCase();
+        if (CURRENCIES.indexOf(fromCur) !== -1 && CURRENCIES.indexOf(toCur) !== -1) {
+          return lookup('Converting currency…', function () {
+            return convertCurrency(curAmount, fromCur, toCur);
+          });
+        }
+      }
+    }
+
+    var currencyBare = askBase.match(/^(?:(\d+(?:[.,]\d+)?)\s+)?([a-z]{3})\s+(?:to|in|into)\s+([a-z]{3})$/);
+    if (currencyBare) {
+      var bareAmount = currencyBare[1] ? Number(currencyBare[1].replace(',', '.')) : 1;
+      var bareFrom = currencyBare[2].toUpperCase();
+      var bareTo = currencyBare[3].toUpperCase();
+      if (CURRENCIES.indexOf(bareFrom) !== -1 && CURRENCIES.indexOf(bareTo) !== -1) {
+        return lookup('Converting currency…', function () {
+          return convertCurrency(bareAmount, bareFrom, bareTo);
+        });
+      }
+    }
+
+    /* ----- live lookups ----- */
+
+    var weather = clean.match(/^(?:what(?:'s| is) the\s+)?(?:weather|forecast)(?:\s+(?:like\s+)?(?:in|for|at))?\s+(.+)$/i);
+    if (weather) {
+      var city = weather[1].replace(/\?+$/, '').trim();
+      return lookup('Checking the weather…', function () {
+        return weatherFor(city);
+      });
+    }
+
+    if (/^(define|definition)$/.test(base)) {
+      return ok('Which word? Try “define serendipity”.', { chips: ['Define serendipity'] });
+    }
+
+    if (/^(npm|package)$/.test(base)) {
+      return ok('Which package? Try “npm react”.', { chips: ['npm react'] });
+    }
+
+    if (/^github$/.test(base)) {
+      return ok('Which repo? Try “github facebook/react”.', { chips: ['github facebook/react'] });
+    }
+
+    if (/^(books?|book search)$/.test(base)) {
+      return ok('About what? Try “books about Dune”.', { chips: ['Books about Dune'] });
+    }
+
+    if (/^(time|what time)$/.test(base)) {
+      return ok('It\'s ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + '. For another city, ask “time in Tokyo”.', {
+        chips: ['Time in Tokyo']
+      });
+    }
+
+    if (/^(date|today)$/.test(base)) {
+      return ok(dayLabel(Date.now()) + '.');
+    }
+
+    if (/^(weather|forecast)$/.test(base)) {
+      return ok('Which city? Try “weather in Tokyo”.', { chips: ['Weather in Paris', 'Weather in Tokyo'] });
+    }
+
+    var define = clean.match(/^(?:define|definition of)\s+(.+)$/i) || clean.match(/^what does\s+(.+?)\s+mean$/i);
+    if (define) {
+      var word = define[1].replace(/^["“]|["”]$/g, '').trim();
+      return lookup('Checking the dictionary…', function () {
+        return defineWord(word);
+      });
+    }
+
+    var timeIn = clean.match(/^(?:what(?:'s| is) the\s+)?(?:local\s+)?time in\s+(.+)$/i) ||
+      clean.match(/^what time is it (?:in|at)\s+(.+)$/i);
+    if (timeIn) {
+      return lookup('Finding the time zone…', function () {
+        return timeInCity(timeIn[1].trim());
+      });
+    }
+
+    var crypto = base.match(/^(?:price of|how much is|what(?:'s| is) the price of)\s+(.+?)(?:\s+in usd)?$/) ||
+      base.match(/^(.+?)\s+price$/);
+    if (crypto) {
+      var coin = crypto[1].trim().replace(/^(?:a|an|the)\s+/i, '');
+      if (CRYPTO[coin.toLowerCase()]) {
+        return lookup('Checking the price…', function () {
+          return cryptoPrice(coin);
+        });
+      }
+    }
+
+    var npm = clean.match(/^npm\s+(?:package\s+)?(.+)$/i);
+    if (npm) {
+      return lookup('Reading npm…', function () {
+        return npmPackage(npm[1].trim());
+      });
+    }
+
+    var github = clean.match(/^github\s+([^\s/]+\/[^\s/]+)$/i);
+    if (github) {
+      return lookup('Asking GitHub…', function () {
+        return githubRepo(github[1]);
+      });
+    }
+
+    var books = clean.match(/^(?:books? about|book search|find books? (?:about|on))\s+(.+)$/i);
+    if (books) {
+      return lookup('Searching Open Library…', function () {
+        return findBooks(books[1].trim());
+      });
+    }
+
+    var news = clean.match(/^news about\s+(.+)$/i);
+    if (news) {
+      return lookup('Searching Hacker News…', function () {
+        return techNews(news[1].trim());
+      });
+    }
+
+    if (/^(hacker news|hn|tech news|news|top stories)$/.test(base)) {
+      return lookup('Fetching Hacker News…', function () {
+        return techNews('');
+      });
+    }
+
+    if (/^(look up|search|search for|google)$/.test(base)) {
+      return ok('Look up what? Try “look up the Antikythera mechanism”.', { chips: ['Look up the Eiffel Tower'] });
+    }
+
+    var explicit = clean.match(/^(?:look up|search for|search|google)\s+(.+)$/i);
+    if (explicit) {
+      var query = explicit[1].trim();
+      return lookup('Searching Wikipedia…', function () {
+        return wikiSearch(query).then(function (summary) {
+          return wikiReply(summary, query);
+        });
+      });
+    }
+
+    /* ----- social ----- */
+
+    if (/^(hi|hey|hello|yo|sup|good (morning|afternoon|evening))\b/.test(base)) {
+      return ok(memory.name ? 'Hey ' + memory.name + '. What are you after?' : 'Hey. What are you after?', {
+        chips: ['What can you do?', 'Weather in Paris', 'Tell me a joke']
+      });
+    }
+
+    if (/(how are you|how'?s it going|how are things)/.test(base)) {
+      return ok('Running fine: no model, no account, a pile of tools and a few live sources. What do you need?');
+    }
+
+    if (/(who (made|built|wrote) you|who are you)/.test(base)) {
+      return ok('ducklord6 built me as one of the sites in this collection. I\'m a rule-based assistant: local tools first, live lookups when you ask.');
+    }
+
+    if (/(are you (an? )?(ai|robot|real|human|chatgpt|gpt)|is this (an? )?ai)/.test(base)) {
+      return ok('Not in the model sense. I match your message against rules and call public APIs for lookups, so I\'m predictable on purpose. I can still find things: try “look up the Antikythera mechanism”.');
+    }
+
+    if (/\b(thank|thanks|thank you|ty|thx|cheers)\b/.test(base)) {
+      return ok(['Any time.', 'You\'re welcome.', 'That\'s what I\'m here for.'][randomInt(3)]);
+    }
+
+    if (/(bye|goodbye|see ya|later|good night)/.test(base)) {
+      return ok('See you. The sites will still be here.');
+    }
+
+    if (/(joke|funny|make me laugh)/.test(base)) {
+      return ok(JOKES[randomInt(JOKES.length)], { chips: ['Tell me a joke', 'Look up the Antikythera mechanism'] });
+    }
+
+    if (/(flip|toss).*(coin)|^coin$/.test(base)) {
+      return ok(randomInt(2) ? 'Heads.' : 'Tails.');
+    }
+
+    var dice = base.match(/^roll\s*(?:a\s*)?(?:(\d{1,2})\s*)?d\s*(\d{1,3})$/) ||
+      base.match(/^roll\s*(?:a\s*)?(?:die|dice)$/);
+    if (dice) {
+      var diceCount = Math.min(Number(dice[1] || 1), 10);
+      var sides = Math.min(Number(dice[2] || 6), 1000);
+      var rolls = [];
+      var diceTotal = 0;
+      for (var r = 0; r < diceCount; r++) {
+        var roll = 1 + randomInt(sides);
+        rolls.push(roll);
+        diceTotal += roll;
+      }
+      return ok('Rolled ' + diceCount + 'd' + sides + ': ' + rolls.join(', ') + (diceCount > 1 ? '\nTotal: ' + diceTotal : ''));
+    }
+
+    if (/^(what time is it|what(?:'s| is) the time|current time|time now)$/.test(base)) {
+      return ok('It\'s ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + ' on ' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '.');
+    }
+
+    if (/^(what(?:'s| is)(?: the)? date(?: today)?|what date is it|today'?s date|what day is it|what is today)$/.test(base)) {
+      return ok(dayLabel(Date.now()) + '.');
+    }
+
+    /* ----- math ----- */
+
+    var mathInput = clean.replace(/^(?:what is|what's|how much is)\s+/i, '').replace(/^convert\s+/i, '');
+    var math = calculate(mathInput);
+    if (math !== null) {
+      var shown = mathInput.replace(/\s*=\s*$/, '');
+      return ok(shown + ' = ' + fmtNum(math));
+    }
+
+    if (/^[\d\s+\-*/%^().!a-z]+$/i.test(base) && /\d/.test(base) && /[+\-*/%^!]/.test(base)) {
+      return ok('I couldn\'t work that expression out. Check the brackets, or try something like “(4 + 6) ^ 2” or “sqrt(144)”.');
+    }
+
+    /* ----- questions go to Wikipedia ----- */
+
+    if (/^(who|what|where|when|why|how|which|whose)\b/.test(base) && base.length > 7) {
+      var q = base.replace(/^(who|what|where|when|why|how|which|whose)\s+(is|are|was|were|does|do|did|can|is the|was the)?\s*/, '').trim() || base;
+      return lookup('Looking that up…', function () {
+        return wikiSearch(base).then(function (summary) {
+          if (summary && summary.extract) return wikiReply(summary, base);
+          // Retry with the question words removed, which often finds the article.
+          return wikiSearch(q).then(function (second) {
+            return second && second.extract ? wikiReply(second, base) : null;
+          });
+        });
+      });
+    }
+
+    /* ----- fallback ----- */
+
+    if (online) {
+      return lookup('Searching…', function () {
+        return wikiSearch(clean).then(function (summary) {
+          return summary && summary.extract ? wikiReply(summary, clean) : null;
+        });
+      });
+    }
+
+    return ok('I don\'t know that one. Try “help”, a site name, or a local tool.', {
+      links: searchLinks(clean),
+      chips: ['What can you do?', 'Look up the Eiffel Tower']
+    });
+  }
+
+  /* ---------- sending ---------- */
+
+  function respond(text) {
+    var mine = generation;
+    queue = queue.then(function () {
+      return new Promise(function (resolve) {
+        var job;
+        try {
+          job = route(text);
+        } catch (err) {
+          job = { run: function () { return reply('That one broke something on my side. Try rephrasing it?'); } };
+        }
+
+        var typing = showTyping(job.status || 'Thinking');
+        window.setTimeout(function () {
+          Promise.resolve().then(function () { return job.run(); }).then(function (answer) {
+            typing.remove();
+            if (mine === generation) {
+              add('bot', answer || reply('I came up empty on that one.'));
+              renderChips(answer && answer.chips);
+            }
+            resolve();
+          }, function () {
+            typing.remove();
+            if (mine === generation) {
+              add('bot', reply('Something went wrong reaching that source. Try again?'));
+            }
+            resolve();
+          });
+        }, 200);
+      });
+    });
+  }
+
+  function sendText(text) {
+    var clean = String(text).replace(/\s+$/, '');
+    if (!clean) return;
+    add('user', clean);
+    input.value = '';
+    grow();
+    syncSend();
+    respond(clean);
+    input.focus();
+  }
+
+  /* ---------- composer ---------- */
+
+  function grow() {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 132) + 'px';
+  }
+
+  function syncSend() {
+    sendBtn.disabled = input.value.trim().length === 0;
+  }
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    sendText(input.value);
+  });
+
+  input.addEventListener('input', function () {
+    grow();
+    syncSend();
+  });
+
+  input.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      sendText(input.value);
+    }
+  });
+
+  onlineEl.addEventListener('change', function () {
+    online = onlineEl.checked;
+    safeSet(STORE_ONLINE, online ? '1' : '0');
+    syncOnline();
+  });
+
+  clearBtn.addEventListener('click', function () {
+    generation += 1;
+    messages = [];
+    context = { site: null, lookup: null, lastBot: '' };
+    logEl.textContent = '';
+    safeSet(STORE_CHAT, '[]');
+    add('bot', GREETING);
+    renderChips();
+  });
+
+  /* ---------- boot ---------- */
+
+  memory = loadMemory();
+  online = safeGet(STORE_ONLINE) !== '0';
+  syncOnline();
+
+  var stored = loadChat();
+  if (stored.length) {
+    stored.forEach(append);
+    messages = stored;
+    for (var m = stored.length - 1; m >= 0; m--) {
+      if (stored[m].who === 'bot') { context.lastBot = stored[m].text; break; }
+    }
+  } else {
+    add('bot', GREETING);
+  }
+
+  renderChips();
+  syncSend();
+  grow();
+  input.focus();
+})();
+</script>
+
+</body>
+</html>
