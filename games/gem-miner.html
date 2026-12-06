@@ -188,7 +188,7 @@
     background: rgba(183, 140, 255, 0.05);
     cursor: pointer;
     touch-action: manipulation;
-    -webkit-tap-highlight-color: rgba(183, 140, 255, 0.12);
+    -webkit-tap-highlight-color: transparent;
     transition:
       border-color 0.18s var(--ease),
       background-color 0.18s var(--ease),
@@ -205,6 +205,8 @@
     border-color: rgba(183, 140, 255, 0.55);
     background: rgba(183, 140, 255, 0.09);
   }
+
+  .gem { touch-action: none; }
 
   .gem:active {
     transform: scale(0.97);
@@ -300,7 +302,7 @@
     font-size: 15px;
     font-weight: 700;
     transform: translate(-50%, -50%);
-    animation: float-up 0.55s var(--ease) forwards;
+    animation: float-up 0.7s var(--ease) forwards;
   }
 
   @keyframes float-up {
@@ -405,6 +407,7 @@
     opacity: 1;
   }
 
+  .upg:not(:disabled):hover,
   .upg.is-ready:hover {
     border-color: var(--gem);
     background-color: #241a36;
@@ -442,6 +445,7 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .upg:not(:disabled) .upg__cost,
   .upg.is-ready .upg__cost {
     color: var(--gem);
   }
@@ -682,9 +686,29 @@
   }
 
   const owned = (u) => state.owned[u.id] || 0;
-  const mult = () => 1 + state.cores * 0.15;
-  const cpc = () => (1 + UPGRADES.reduce((total, u) => total + (u.kind === 'click' ? u.value * owned(u) : 0), 0)) * mult();
-  const gps = () => UPGRADES.reduce((total, u) => total + (u.kind === 'idle' ? u.value * owned(u) : 0), 0) * mult();
+
+  // Totals only change when an upgrade is bought or cores change, so cache them
+  // instead of re-summing every row on every click and tick.
+  let totals = { click: 0, idle: 0, cores: -1, mult: 1 };
+
+  function refreshTotals() {
+    let click = 0;
+    let idle = 0;
+    for (const u of UPGRADES) {
+      const count = state.owned[u.id] || 0;
+      if (count > 0) {
+        if (u.kind === 'click') click += u.value * count;
+        else idle += u.value * count;
+      }
+    }
+    totals = { click, idle, cores: state.cores, mult: 1 + state.cores * 0.15 };
+    return totals;
+  }
+
+  const gainMult = () => (totals.cores === state.cores ? totals.mult : refreshTotals().mult);
+  const mult = gainMult;
+  const cpc = () => (1 + (totals.cores === state.cores ? totals.click : refreshTotals().click)) * gainMult();
+  const gps = () => (totals.cores === state.cores ? totals.idle : refreshTotals().idle) * gainMult();
   const totalCores = () => Math.floor(Math.sqrt(state.lifetime / 5e5));
   const coreGain = () => totalCores() - state.cores;
 
@@ -729,6 +753,7 @@
   /* ---------- dom ---------- */
 
   const rows = new Map();
+  const coresWrap = $('coresWrap');
   const setText = (node, text) => {
     const value = String(text);
     if (node.textContent !== value) node.textContent = value;
@@ -775,7 +800,7 @@
         button.append(top, bottom);
         button.addEventListener('click', () => buy(u));
         list.appendChild(button);
-        rows.set(u.id, { button, lvl, cost });
+        rows.set(u.id, { button, lvl, cost, ready: null, shown: false });
       }
     }
   }
@@ -785,7 +810,8 @@
     setText($('gps'), fmt(gps()));
     setText($('cpc'), fmt(cpc()));
 
-    $('coresWrap').hidden = state.cores <= 0;
+    const coresHidden = state.cores <= 0;
+    if (coresWrap.hidden !== coresHidden) coresWrap.hidden = coresHidden;
     if (state.cores > 0) {
       setText($('cores'), state.cores);
       setText($('coreMult'), '\u00d7' + mult().toFixed(2));
@@ -797,7 +823,8 @@
 
     const gain = coreGain();
     const refine = $('refine');
-    refine.disabled = gain < 1;
+    const enabled = gain >= 1;
+    if (refine.disabled === enabled) refine.disabled = !enabled;
     setText(refine, gain >= 1 ? 'Refine for +' + fmt(gain) + (gain === 1 ? ' core' : ' cores') : 'Refine');
     setText(
       $('refineHint'),
@@ -816,8 +843,18 @@
       const cost = n > 0 ? costFor(u, n) : costFor(u, 1);
       const can = n > 0 && state.gems >= cost;
 
-      row.button.disabled = !can;
-      row.button.classList.toggle('is-ready', can);
+      // The button's own :disabled state drives the affordable styling, so a
+      // row's class list only changes when readiness actually flips.
+      if (row.ready !== can) {
+        row.ready = can;
+        row.button.disabled = !can;
+        row.button.classList.toggle('is-ready', can);
+      }
+
+      // A row is rebuilt whenever its level, cost or affordability changes, and
+      // once more after it was skipped, so no stale disabled state can survive.
+      if (!can && row.shown) continue;
+      row.shown = !can;
 
       const level = owned(u);
       setText(row.lvl, level ? '\u00d7' + level : '');
@@ -835,12 +872,19 @@
 
     for (const button of document.querySelectorAll('.mode')) {
       const on = String(state.buyMode) === button.dataset.buy;
+      if (button.classList.contains('is-on') === on) continue;
       button.classList.toggle('is-on', on);
       button.setAttribute('aria-pressed', String(on));
     }
   }
 
   /* ---------- actions ---------- */
+
+  function refreshShop() {
+    for (const row of rows.values()) row.ready = null;
+    shopDirty = false;
+    renderShop();
+  }
 
   function buy(u) {
     const n = amountFor(u);
@@ -850,75 +894,168 @@
 
     state.gems -= cost;
     state.owned[u.id] = owned(u) + n;
+    refreshTotals();
     renderStats();
-    renderShop();
+    refreshShop();
     saveSoon();
   }
 
-  function hit(node) {
-    node.classList.remove('is-hit');
-    void node.offsetWidth;
-    node.classList.add('is-hit');
+  let hitQueued = false;
+
+  // One pulse per frame however many taps land in it.
+  function hit() {
+    if (hitQueued) return;
+    hitQueued = true;
+    requestAnimationFrame(() => {
+      hitQueued = false;
+      gemEl.classList.remove('is-hit');
+      void gemEl.offsetWidth; // restart the same-named animation
+      gemEl.classList.add('is-hit');
+    });
   }
 
+  // The gem never moves while mining, so measure it once per frame instead of
+  // reading layout on every input event.
+  const gemEl = document.getElementById('gem');
+  let rectCache = null;
+  function gemRect() {
+    if (!rectCache) {
+      requestAnimationFrame(() => { rectCache = null; });
+      rectCache = gemEl.getBoundingClientRect();
+    }
+    return rectCache;
+  }
+
+  // Gems gained since the last frame are shown as one floating number, so a
+  // burst of input (key mash, multi-touch, autoclicker) costs one DOM node and
+  // one layout pass instead of one each.
+  let floatX = 0;
+  let floatY = 0;
+  let floatSum = 0;
+  let floatScheduled = false;
+
   function floatNumber(x, y, amount) {
-    if (reduceMotion.matches) return;
+    floatSum += amount;
+    if (x) floatX = x;
+    if (y) floatY = y;
 
-    const gem = $('gem');
-    const rect = gem.getBoundingClientRect();
-    const px = x || rect.left + rect.width / 2;
-    const py = y || rect.top + rect.height / 2;
+    if (reduceMotion.matches) {
+      floatSum = 0;
+      return;
+    }
+    if (!floatScheduled) {
+      floatScheduled = true;
+      requestAnimationFrame(flushFloat);
+    }
+  }
 
-    const existing = document.querySelectorAll('.floater');
-    if (existing.length > 24) existing[0].remove();
+  function flushFloat() {
+    floatScheduled = false;
+    const amount = floatSum;
+    floatSum = 0;
+    if (amount <= 0) return;
 
+    const rect = gemRect();
     const floater = document.createElement('span');
     floater.className = 'floater';
     floater.textContent = '+' + fmt(amount);
-    floater.style.left = px + 'px';
-    floater.style.top = py + 'px';
-    document.body.appendChild(floater);
+    floater.style.left = (floatX || rect.left + rect.width / 2) + 'px';
+    floater.style.top = (floatY || rect.top + rect.height / 2) + 'px';
+    gemEl.appendChild(floater);
     floater.addEventListener('animationend', () => floater.remove(), { once: true });
   }
 
+  const COMBO_WINDOW = 1400;
   let combo = 0;
-  let lastClickAt = 0;
+  let lastClickAt = -Infinity;
   let comboTimer = 0;
 
   function comboMult() {
-    return 1 + Math.max(0, combo - 1) * 0.05;
+    return 1 + Math.max(0, combo - 1) * 0.1;
   }
 
+  // Per-event work is arithmetic only. All DOM writes happen once per frame in
+  // flushMining(), so input rate no longer scales the cost of a click.
   function mineAt(x, y) {
     const now = performance.now();
-    combo = now - lastClickAt < 1100 ? Math.min(combo + 1, 30) : 1;
+    const next = now - lastClickAt < COMBO_WINDOW ? combo + 1 : 1;
+
+    if (next > combo) {
+      combo = next;
+      comboValue = 1 + Math.max(0, combo - 1) * 0.1;
+    }
     lastClickAt = now;
 
-    const gain = cpc() * comboMult();
+    const gain = cpc() * comboValue;
     state.gems += gain;
     state.lifetime += gain;
+    if (gain > 0 || combo === 1) {
+      statDirty = true;
+      shopDirty = true;
+    }
 
-    hit($('gem'));
+    hit();
     floatNumber(x, y, gain);
 
     clearTimeout(comboTimer);
     comboTimer = setTimeout(() => {
       combo = 0;
-      renderStats();
-    }, 1100);
+      statDirty = true;
+    }, COMBO_WINDOW);
 
-    renderStats();
-    renderShop();
+    scheduleFlush();
   }
 
-  $('gem').addEventListener('click', (event) => mineAt(event.clientX, event.clientY));
+  gemEl.addEventListener('click', (event) => mineAt(event.clientX, event.clientY));
+
+  // Hold space to mine at a steady 20/sec instead of waiting on OS key repeat.
+  const HOLD_REPEAT = 1000 / 20;
+  let holdTimer = 0;
+
+  function repeatMine() {
+    mineAt(0, 0);
+  }
+
+  function stopHold() {
+    clearInterval(holdTimer);
+    holdTimer = 0;
+  }
 
   document.addEventListener('keydown', (event) => {
-    if (event.code !== 'Space') return;
-    if (event.target instanceof Element && event.target.closest('button, a, input, select, textarea')) return;
+    if (event.code !== 'Space' && event.key !== ' ') return;
+    if (event.target instanceof Element && event.target.closest('input, select, textarea, a, button')) return;
     event.preventDefault();
-    mineAt(0, 0);
+    if (event.repeat) return;
+
+    repeatMine();
+    stopHold();
+    holdTimer = setInterval(repeatMine, HOLD_REPEAT);
   });
+
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space' || event.key === ' ') stopHold();
+  });
+
+  window.addEventListener('blur', stopHold);
+
+  // Pointer input is mined on pointerdown, which fires once per finger on
+  // multi-touch and once per press for pen and mouse. The click that follows a
+  // pointer press is ignored so one press never pays twice, while clicks
+  // without a pointer press (keyboard Enter/Space on the focused key) still mine.
+  let lastPointerAt = -Infinity;
+
+  gemEl.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 && event.pointerType === 'mouse') return;
+    lastPointerAt = performance.now();
+    mineAt(event.clientX, event.clientY);
+  });
+
+  gemEl.addEventListener('click', (event) => {
+    if (lastPointerAt !== -Infinity) return;
+    mineAt(event.clientX, event.clientY);
+  });
+
+  gemEl.addEventListener('contextmenu', (event) => event.preventDefault());
 
   $('refine').addEventListener('click', () => {
     const gain = coreGain();
@@ -928,16 +1065,17 @@
     state.cores += gain;
     state.gems = 0;
     state.owned = {};
+    refreshTotals();
     save();
     renderStats();
-    renderShop();
+    refreshShop();
     toast('Refined: +' + gain + (gain === 1 ? ' core' : ' cores') + ' (\u00d7' + mult().toFixed(2) + ')');
   });
 
   document.querySelectorAll('.mode').forEach((button) => {
     button.addEventListener('click', () => {
       state.buyMode = button.dataset.buy === 'max' ? 'max' : Number(button.dataset.buy);
-      renderShop();
+      refreshShop();
       saveSoon();
     });
   });
@@ -950,8 +1088,9 @@
       /* private mode */
     }
     state = fresh();
+    refreshTotals();
     renderStats();
-    renderShop();
+    refreshShop();
     toast('Progress wiped.');
   });
 
@@ -985,7 +1124,7 @@
     clearTimeout(hideTimer);
     toast('Golden gem: +' + fmt(bonus) + ' gems');
     renderStats();
-    renderShop();
+    refreshShop();
     scheduleGolden();
   });
 
@@ -1034,14 +1173,54 @@
 
   /* ---------- loop ---------- */
 
+  refreshTotals();
   buildShop();
   collectOffline();
   renderStats();
   renderShop();
   scheduleGolden(10000);
 
+  // One frame loop drives income, the counters and the shop. Flags coalesce
+  // any number of inputs per frame into a single repaint.
+  let statDirty = true;
+  let shopDirty = true;
+  let comboValue = 1;
   let last = performance.now();
   let frame = 0;
+  let flushPending = false;
+
+  function scheduleFlush() {
+    if (flushPending) return;
+    flushPending = true;
+    requestAnimationFrame(flushFrame);
+  }
+
+  function flushFrame() {
+    flushPending = false;
+    const now = performance.now();
+    const dt = Math.min((now - last) / 1000, 1);
+    last = now;
+
+    const rate = gps();
+    if (rate > 0) {
+      state.gems += rate * dt;
+      state.lifetime += rate * dt;
+      statDirty = true;
+    }
+
+    flushMining();
+  }
+
+  function flushMining() {
+    if (statDirty) {
+      statDirty = false;
+      renderStats();
+    }
+    if (shopDirty) {
+      shopDirty = false;
+      renderShop();
+    }
+  }
 
   setInterval(() => {
     const now = performance.now();
@@ -1054,9 +1233,10 @@
       state.lifetime += rate * dt;
     }
 
-    renderStats();
+    statDirty = true;
     frame += 1;
-    if (frame % 4 === 0) renderShop();
+    if (frame % 2 === 0) shopDirty = true;
+    scheduleFlush();
   }, 50);
 
   setInterval(save, 15000);
